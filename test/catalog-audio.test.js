@@ -16,10 +16,12 @@ const SEGMENT = fs.readFileSync(path.join(__dirname, 'fixtures', 'eng-spa-spa.ts
 // español aparte y segmentos con eng/spa/spa; "Mudo" responde una playlist sin master y un
 // segmento que no es MPEG-TS. El servidor ignora Range y además agrega 2 MB de relleno al
 // segmento, como hacen algunos CDNs.
+// La dirección se calcula una vez: el validador del catálogo puede seguir pidiendo por una
+// conexión abierta después de que el test cierra el servidor, y address() ya da null.
 function fakeProvider() {
   const state = { segmentStatus: 200, ranges: [] };
+  let base = '';
   const server = http.createServer((req, res) => {
-    const base = `http://127.0.0.1:${server.address().port}`;
     if (req.url === '/list.m3u') {
       return res.end(`#EXTM3U\n#EXTINF:-1 tvg-id="Doble.us@SD" group-title="Movies",Canal Doble\n${base}/doble/master.m3u8\n` +
         `#EXTINF:-1 tvg-id="Mudo.us@SD" group-title="Movies",Canal Mudo\n${base}/mudo/media.m3u8\n`);
@@ -37,7 +39,15 @@ function fakeProvider() {
     if (req.url === '/mudo/seg.ts') return res.end(Buffer.alloc(8192, 0x00));
     res.writeHead(404).end();
   });
-  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ base: `http://127.0.0.1:${server.address().port}`, server, state })));
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => {
+    base = `http://127.0.0.1:${server.address().port}`;
+    resolve({ base, server, state });
+  }));
+}
+
+function closeServer(server) {
+  server.close();
+  server.closeAllConnections();
 }
 
 async function until(check, timeoutMs, label) {
@@ -83,7 +93,7 @@ test('el validador guarda los idiomas, el menú los muestra y una falla no los b
     assert.equal(catalog.audioOf('m3u:no-existe'), null);
   } finally {
     catalog.stop();
-    server.close();
+    closeServer(server);
   }
 });
 
@@ -97,6 +107,6 @@ test('audioLang cambia el idioma preferido del resumen', async () => {
     assert.equal(doble[3], 'eng,spa');
   } finally {
     catalog.stop();
-    server.close();
+    closeServer(server);
   }
 });

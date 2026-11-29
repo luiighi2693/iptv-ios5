@@ -10,16 +10,26 @@ const os = require('os');
 const path = require('path');
 const { createCatalog } = require('../lib/channels');
 
+// La dirección se calcula una vez: el validador del catálogo puede seguir pidiendo por una
+// conexión abierta después de que el test cierra el servidor, y address() ya da null.
 function fakeList() {
+  let base = '';
   const server = http.createServer((req, res) => {
-    const base = `http://127.0.0.1:${server.address().port}`;
     if (req.url === '/list.m3u') {
       return res.end(`#EXTM3U\n#EXTINF:-1 tvg-id="Cine.es@SD" group-title="Movies",Cine\n${base}/cine.m3u8\n` +
         `#EXTINF:-1 group-title="Movies",Sin id\n${base}/sin.m3u8\n`);
     }
     res.writeHead(404).end();
   });
-  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, base: `http://127.0.0.1:${server.address().port}` })));
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => {
+    base = `http://127.0.0.1:${server.address().port}`;
+    resolve({ server, base });
+  }));
+}
+
+function closeServer(server) {
+  server.close();
+  server.closeAllConnections();
 }
 
 async function until(check, timeoutMs, label) {
@@ -64,7 +74,7 @@ test('tvg-id en la fuente, channels() para la guía y la marca de guía en cada 
     assert.equal(catalog.get(cine.id).source.tvgId, 'Cine.es@SD');
   } finally {
     catalog.stop();
-    server.close();
+    closeServer(server);
   }
 });
 
@@ -81,6 +91,6 @@ test('sin hasGuide, la marca de guía es 0', async () => {
     assert.ok(rows.every((r) => r[4] === 0));
   } finally {
     catalog.stop();
-    server.close();
+    closeServer(server);
   }
 });
