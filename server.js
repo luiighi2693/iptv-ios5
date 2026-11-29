@@ -17,6 +17,7 @@ const express = require('express');
 const { createHlsProxy, FORWARD_HEADERS, PLAYLIST_TYPE } = require('./lib/hls-proxy');
 const { createTranscoder } = require('./lib/transcoder');
 const { createCatalog, createSource, channelFromUrl } = require('./lib/channels');
+const { audioIndex } = require('./lib/audio-langs');
 const { createYouTube } = require('./lib/youtube');
 const { createMovies } = require('./lib/movies');
 const { readConfig, startRefresher } = require('./scraper');
@@ -48,6 +49,7 @@ const PROVIDERS = (process.env.PROVIDERS ?? legacyProviders())
   .filter(Boolean);
 const M3U_URLS = PROVIDERS.filter((p) => /^https?:\/\//i.test(p));
 const M3U_ALLOW = process.env.M3U_ALLOW ? new RegExp(process.env.M3U_ALLOW, 'i') : null;
+const AUDIO_LANG = process.env.AUDIO_LANG || 'es';
 
 // Antes de PROVIDERS se configuraban por separado: PLUTO_CATALOG y M3U_URLS.
 function legacyProviders() {
@@ -168,6 +170,10 @@ const transcoder = TRANSCODE
       videoKbps: Number(process.env.TRANSCODE_KBPS) || 1200,
       ffmpegPath: process.env.FFMPEG_PATH || 'ffmpeg',
       hasInput: () => Boolean(clip),
+      audioTrack: (separate) => {
+        const a = catalog && channel ? catalog.audioOf(channel.id) : null;
+        return audioIndex(a && (separate ? a.renditions : a.audio), AUDIO_LANG);
+      },
       log,
     })
   : null;
@@ -181,6 +187,7 @@ const catalog = CHANNELS
       m3uAllow: M3U_ALLOW,
       pluto: PROVIDERS.includes('pluto'),
       plutoCategories: process.env.PLUTO_CATEGORIES ? new RegExp(process.env.PLUTO_CATEGORIES, 'i') : null,
+      audioLang: AUDIO_LANG,
       log,
       onBuilt() {
         const fresh = channel && catalog.get(channel.id);
