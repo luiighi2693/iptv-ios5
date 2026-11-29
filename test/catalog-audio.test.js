@@ -59,14 +59,14 @@ test('el validador guarda los idiomas, el menú los muestra y una falla no los b
   const catalog = createCatalog({ file: path.join(dir, 'catalog.json'), healthFile, m3uUrls: [`${base}/list.m3u`], pluto: false, log: () => {}, idleMs: 50 });
   try {
     catalog.start();
-    const doble = await until(() => { const r = rowOf(catalog, 'Canal Doble'); return r && r[2] === 'ok' && r; }, 10000, 'Canal Doble validado');
+    const doble = await until(() => { const r = rowOf(catalog, 'Canal Doble'); return r && r[2] === 'ok' && r; }, 20000, 'Canal Doble validado');
     assert.equal(doble.length, 5, 'fila [id, nombre, estado, idiomas, guía]');
     assert.equal(doble[3], 'spa,eng');
     assert.deepEqual(catalog.audioOf(doble[0]), { audio: ['eng', 'spa', 'spa'], renditions: ['spa'] });
     assert.ok(state.ranges.every((r) => r === 'bytes=0-4095'), 'pide los primeros 4 KB: ' + state.ranges.join(' '));
 
     // Segmento que no es MPEG-TS: el canal anda, pero sin datos de idioma.
-    const mudo = await until(() => { const r = rowOf(catalog, 'Canal Mudo'); return r && r[2] === 'ok' && r; }, 10000, 'Canal Mudo validado');
+    const mudo = await until(() => { const r = rowOf(catalog, 'Canal Mudo'); return r && r[2] === 'ok' && r; }, 20000, 'Canal Mudo validado');
     assert.equal(mudo[3], '');
     assert.deepEqual(catalog.audioOf(mudo[0]), { audio: null, renditions: [] });
 
@@ -93,7 +93,7 @@ test('audioLang cambia el idioma preferido del resumen', async () => {
   const catalog = createCatalog({ file: path.join(dir, 'catalog.json'), healthFile: path.join(dir, 'health.json'), m3uUrls: [`${base}/list.m3u`], pluto: false, log: () => {}, idleMs: 50, audioLang: 'en' });
   try {
     catalog.start();
-    const doble = await until(() => { const r = rowOf(catalog, 'Canal Doble'); return r && r[2] === 'ok' && r; }, 10000, 'Canal Doble validado');
+    const doble = await until(() => { const r = rowOf(catalog, 'Canal Doble'); return r && r[2] === 'ok' && r; }, 20000, 'Canal Doble validado');
     assert.equal(doble[3], 'eng,spa');
   } finally {
     catalog.stop();

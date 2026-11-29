@@ -132,6 +132,10 @@ Las fuentes se leen al arrancar y cada 12 h, y el catálogo se guarda en `DATA_D
   - El validador lee la tabla PMT de los primeros 4 KB de un segmento (cada pista de audio con su idioma) y las pistas `EXT-X-MEDIA` de la master. Lo guarda en `health.json`.
   - Si un canal trae varias pistas, ffmpeg usa **la primera en `AUDIO_LANG`**. Antes usaba siempre la primera pista, y canales como TNT o Cartoon Network Latin America, que traen el inglés primero, salían en inglés aunque tuvieran español.
   - Sin etiqueta no se muestra nada. Pluto cifra sus segmentos, así que de Pluto sólo se ven las pistas `EXT-X-MEDIA`. La etiqueta es lo que declara la emisora: si la emisora se equivoca, la etiqueta también.
+- **Guía de programación.** Los canales con programación publicada tienen un botón **Guía**, al lado de **Revalidar**. Muestra lo que está al aire, destacado con cuánto falta y su sinopsis, y lo que sigue en las próximas 12 h, en la hora del iPad. Desde ahí, **▶ Ver canal** lo pone. Fuentes, sin ejecutar código de terceros:
+  - **Pluto:** la grilla de su API, pedida al abrir la guía y guardada 15 min.
+  - **Listas de iptv-org:** el `tvg-id` de cada canal se cruza con `guides.json` de iptv-org. Para los que tienen guía en [i.mjh.nz](https://github.com/matthuisman/i.mjh.nz) (archivos XMLTV de Plex, Pluto, Roku y Samsung TV Plus), se bajan sólo esos archivos, cada 6 h y al rearmar el catálogo, y se guarda un índice compacto en `DATA_DIR/epg.json`.
+  - Cobertura medida: los 457 de Pluto y unos 126 de las listas. El resto no tiene programación publicada en ninguna fuente directa. Otros sitios (mi.tv, gatotv…) sólo se leen con el grabber de [iptv-org/epg](https://github.com/iptv-org/epg), que el proyecto no instala.
 - **Sin duplicados.** Los canales de Pluto que aparecen en la lista y también en su catálogo van directo por la API, sin el redirector de terceros (`jmp2.uk`) que usa iptv-org.
 - **Un canal a la vez.** Hay un solo ffmpeg y la CPU da para un stream. Cambiar de canal corta el anterior y el nuevo arranca en unos 3–5 s; el iPad nunca recibe segmentos del canal anterior.
 - Las categorías de la lista se traducen y ordenan de más a menos canales (las de menos de 3 van a "Otros"). Después vienen las de Pluto, con las en español primero.
@@ -298,6 +302,7 @@ El botón usa el `<video>` nativo, que usa el mismo decodificador por hardware q
 | "No se pudo preparar este archivo" | Archivo dañado, incompleto o sin video | El log dice el motivo (`[películas] no pude convertir…`). Volvé a copiarlo: al cambiar de tamaño se reintenta solo |
 | Muchos canales en gris | Caídos, fuera de horario (no son 24/7) o bloqueados por región para el servidor | Nada: el validador los reintenta solo, cada vez más espaciado. **Revalidar** prueba uno en el momento |
 | Un canal con etiqueta **ES** se escucha en otro idioma | La emisora etiquetó mal la pista, o cambió desde el último chequeo | **Revalidar** vuelve a leer las pistas. Si la etiqueta sigue mal, es un error de la emisora |
+| Un canal no tiene botón **Guía** | No hay programación publicada para él en Pluto ni en i.mjh.nz | Nada que hacer. El log dice cuántos canales tienen guía: `[epg] N canales con guía` |
 
 ## API
 
@@ -307,9 +312,10 @@ Todas las rutas van bajo `/<clave>/` (por ejemplo, `/<clave>/api/status`). Sin l
 |--------|------|-------------|
 | `POST` | `/api/clip` | Actualiza el enlace. Acepta JSON `{url, headers}` o texto plano con la URL. Si definiste `CLIP_SECRET`, exige el header `X-Clip-Secret`. |
 | `GET` | `/api/clip` | Devuelve en texto plano la URL reproducible para el iPad, más `X-Clip-Age` (segundos desde que se renovó el token) y `X-Channel` (nombre del canal, URI-encoded). `204` si todavía no hay enlace. |
-| `GET` | `/api/channels` | Catálogo para el menú: `{ active, play, groups: [{ name, channels: [[id, nombre, estado]] }] }`, con estado `ok`, `pending` o `dead`. |
+| `GET` | `/api/channels` | Catálogo para el menú: `{ active, play, groups: [{ name, channels: [[id, nombre, estado, idiomas, guía]] }] }`, con estado `ok`, `pending` o `dead`, idiomas como `spa,eng` y guía `1` o `0`. |
 | `POST` | `/api/channel` | Cambia de canal. Cuerpo: el `id` en texto plano o `{"id": "..."}`. `204`, o `404` si no existe. |
 | `POST` | `/api/validate` | Valida un canal en el momento (mismo cuerpo). Responde `{ id, status }` con `ok` o `dead`; `404` si no existe o es la página de `TARGET_URL`; `429` pasadas las 20 por minuto. |
+| `GET` | `/api/guide?id=` | Programación de un canal: `{ id, name, programmes: [{ start, stop, title, subtitle, desc }] }` (ms desde epoch), desde lo que está al aire y hasta 12 h. `404` si no tiene. |
 | `GET` | `/api/status` | Diagnóstico en JSON. |
 | `GET` | `/live/index.m3u8` | Stream a través del proxy. |
 | `GET` | `/tv/index.m3u8` | Stream transcodificado (con `TRANSCODE=1`). |

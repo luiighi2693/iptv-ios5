@@ -33,7 +33,7 @@ const XML = `<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE tv SYSTEM "xmltv.dt
     <sub-title lang="es">El gato &lt;y&gt; el ratón</sub-title>
     <desc lang="es"><![CDATA[Episodio con <cosas> & más]]></desc>
   </programme>
-  <programme channel="b" start="20261129000000 +0000" stop="20261129010000 +0000"><title>Otro canal</title></programme>
+  <programme channel="b" start="20261129000000 +0000" stop="20261129010000 +0000"><title>Otro canal</title><sub-title>OTRO CANAL</sub-title></programme>
   <programme start="20261129020000 -0300" channel="b" stop="20261129030000 -0300"><title>Atributos en otro orden</title></programme>
   <programme channel="a" start="20261129030000 +0000" stop="20261129030000 +0000"><title>Dura cero: se descarta</title></programme>
   <programme channel="a" start="roto" stop="20261129050000 +0000"><title>Hora inválida: se descarta</title></programme>
@@ -53,6 +53,7 @@ test('parseXmltv: programas por canal, ordenados, con entidades, CDATA y título
   assert.equal(a[1].desc, 'Episodio con <cosas> & más');
   assert.equal(a[2].desc, '');
   assert.deepEqual(guide.get('b').map((p) => [p.title, p.start]), [['Otro canal', T('2026-11-29T00:00:00Z')], ['Atributos en otro orden', T('2026-11-29T05:00:00Z')]]);
+  assert.equal(guide.get('b')[0].subtitle, '', 'sub-title igual al título');
 });
 
 test('parseXmltv: sólo los canales pedidos y sólo lo que se superpone con la ventana', () => {
@@ -89,6 +90,7 @@ test('plutoTimelines: la respuesta de /v2/guide/timelines al mismo formato', () 
           { start: '2026-11-29T18:00:00.000Z', stop: '2026-11-29T20:15:00.000Z', title: 'Bob Esponja', episode: { name: 'Fiesta de helado', description: '' } },
         ],
       },
+      { channelId: 'p4', timelines: [{ start: '2026-11-29T20:15:00.000Z', stop: '2026-11-29T22:30:00.000Z', title: 'Star trek (2009) (ESP)', episode: { name: 'Star Trek (2009) (ESP) ' } }] },
       { channelId: 'p2', timelines: [] },
       { channelId: 'p3' },
     ],
@@ -98,6 +100,7 @@ test('plutoTimelines: la respuesta de /v2/guide/timelines al mismo formato', () 
     { start: T('2026-11-29T18:00:00Z'), stop: T('2026-11-29T20:15:00Z'), title: 'Bob Esponja', subtitle: 'Fiesta de helado', desc: '' },
     { start: T('2026-11-29T20:15:00Z'), stop: T('2026-11-29T22:30:00Z'), title: 'Miss Congeniality', subtitle: '', desc: 'Sandra Bullock es una agente del FBI.' },
   ]);
+  assert.equal(guide.get('p4')[0].subtitle, '', 'el episodio repite el título con otras mayúsculas');
   assert.equal(guide.has('p2'), false);
   assert.equal(guide.has('p3'), false);
   assert.equal(plutoTimelines(null).size, 0);

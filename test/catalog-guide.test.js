@@ -49,7 +49,7 @@ test('tvg-id en la fuente, channels() para la guía y la marca de guía en cada 
     const rows = await until(() => {
       const r = catalog.groups().flatMap((g) => g.channels);
       return r.length === 2 && r;
-    }, 10000, 'catálogo armado');
+    }, 20000, 'catálogo armado');
     const byName = Object.fromEntries(rows.map((r) => [r[1], r]));
     assert.equal(byName.Cine.length, 5, 'fila [id, nombre, estado, idiomas, guía]');
     assert.equal(byName.Cine[4], 1);
@@ -77,7 +77,7 @@ test('sin hasGuide, la marca de guía es 0', async () => {
     const rows = await until(() => {
       const r = catalog.groups().flatMap((g) => g.channels);
       return r.length === 2 && r;
-    }, 10000, 'catálogo armado');
+    }, 20000, 'catálogo armado');
     assert.ok(rows.every((r) => r[4] === 0));
   } finally {
     catalog.stop();

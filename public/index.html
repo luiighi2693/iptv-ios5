@@ -56,7 +56,7 @@
   }
   .title { display: inline-block; margin-left: 18px; vertical-align: middle; font-size: 20px; color: #aaa; }
 
-  #menu, #yt, #mv { display: none; }
+  #menu, #yt, #mv, #guide { display: none; }
   #list a {
     display: block; height: 72px; line-height: 72px; padding: 0 24px;
     font-size: 24px; color: #eee; text-decoration: none; border-bottom: 1px solid #262626;
@@ -84,6 +84,18 @@
     -webkit-border-radius: 6px; border-radius: 6px;
   }
   #list .lg.warn { color: #ffb340; border-color: #8a5a14; }
+
+  /* Guía de un canal: lo que está al aire, destacado y con cuánto falta, y lo que sigue */
+  #gPlay { float: right; margin-top: 8px; background: #1f8a3b; }
+  #gList .p { padding: 14px 24px 16px; border-bottom: 1px solid #262626; }
+  #gList .p.now { background: #15231a; }
+  #gList .h { font-size: 18px; color: #888; }
+  #gList .now .h { color: #4cd964; font-weight: bold; }
+  #gList .tt { margin-top: 4px; font-size: 24px; color: #eee; }
+  #gList .st { margin-top: 2px; font-size: 19px; color: #bbb; }
+  #gList .ds { margin-top: 6px; font-size: 17px; line-height: 23px; color: #999; }
+  #gList .pg { height: 4px; margin-top: 10px; background: #333; }
+  #gList .pg i { display: block; height: 4px; background: #4cd964; }
   #list .v {
     float: right; margin: 15px 0 0 16px; padding: 0 16px; line-height: 42px;
     font-size: 18px; color: #ddd; background: #333;
@@ -152,6 +164,11 @@
   <div class="bar"><a id="mvBack" class="back" href="#">&lsaquo; Volver</a><span id="mvTitle" class="title">Películas</span></div>
   <div id="mvList" class="media"></div>
   <div id="mvPager"><a id="mvPrev" href="#">&lsaquo; Anterior</a><span id="mvPageInfo"></span><a id="mvNext" href="#">Siguiente &rsaquo;</a></div>
+</div>
+
+<div id="guide">
+  <div class="bar"><a id="gPlay" class="back" href="#">&#9654; Ver canal</a><a id="gBack" class="back" href="#">&lsaquo; Volver</a><span id="gTitle" class="title"></span></div>
+  <div id="gList"></div>
 </div>
 
 <div id="player">
@@ -425,8 +442,10 @@
     var label = status === 'checking' ? '&hellip;' : status === 'pending' ? 'Validar' : 'Revalidar';
     // La página de TARGET_URL la captura Chrome: no hay chequeo rápido que hacerle.
     var button = channel[0].indexOf('page:') === 0 ? '' : '<span class="v" data-v="1">' + label + '</span>';
+    // Sólo en los canales con programación publicada (Pluto y las guías de i.mjh.nz).
+    var guide = channel[4] ? '<span class="v" data-g="1">Guía</span>' : '';
     return '<a href="#" data-key="' + key + '"' + (on ? ' class="on"' : status === 'dead' ? ' class="dead"' : '') + '>' +
-      button + langBadge(channel[3]) + '<span class="b ' + status + '"></span>' + (on ? '&#9654; ' : '') + escapeHtml(channel[1]) + '</a>';
+      button + guide + langBadge(channel[3]) + '<span class="b ' + status + '"></span>' + (on ? '&#9654; ' : '') + escapeHtml(channel[1]) + '</a>';
   }
 
   function renderMenu() {
@@ -524,10 +543,12 @@
   $('list').onclick = function (event) {
     var el = event.target;
     var onButton = false;
+    var onGuide = false;
     var key, channel;
     if (el && el.nodeType === 3) el = el.parentNode; // WebKit viejo puede entregar el nodo de texto
     while (el && el !== this && !el.getAttribute('data-key')) {
       if (el.getAttribute('data-v')) onButton = true;
+      if (el.getAttribute('data-g')) onGuide = true;
       el = el.parentNode;
     }
     if (!el || el === this || !catalog) return false;
@@ -539,8 +560,82 @@
       return false;
     }
     channel = query ? results[key] : catalog.groups[groupIndex].channels[key];
-    if (onButton) validateChannel(channel);
+    if (onGuide) openGuide(channel);
+    else if (onButton) validateChannel(channel);
     else choose(channel);
+    return false;
+  };
+
+  // ---- Guía de programación: lo que está al aire y lo que sigue, en la hora del iPad.
+
+  var guideChannel = null;
+
+  function clock(ms) {
+    var d = new Date(ms);
+    var h = d.getHours();
+    var m = d.getMinutes();
+    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+  }
+
+  function openGuide(channel) {
+    guideChannel = channel;
+    show('menu', false);
+    show('guide', true);
+    setText('gTitle', channel[1]);
+    $('gList').innerHTML = '<div class="note">Cargando la programación…</div>';
+    window.scrollTo(0, 0);
+    get('api/guide?id=' + encodeURIComponent(channel[0]), function (status, body) {
+      var data = null;
+      if (guideChannel !== channel) return; // ya volvió o abrió otra
+      if (status === 200) {
+        try { data = JSON.parse(body); } catch (e) { data = null; }
+      }
+      if (!data || !data.programmes || !data.programmes.length) {
+        $('gList').innerHTML = '<div class="note">No hay programación publicada para este canal.</div>';
+        return;
+      }
+      renderGuide(data.programmes);
+    });
+  }
+
+  // La descripción, sólo del que está al aire y del siguiente: la lista entera sería muy larga.
+  function renderGuide(list) {
+    var t = now();
+    var html = '';
+    var i, p, live;
+    for (i = 0; i < list.length; i++) {
+      p = list[i];
+      live = p.start <= t && t < p.stop;
+      html += '<div class="p' + (live ? ' now' : '') + '">' +
+        '<div class="h">' + (live ? 'AHORA &middot; ' : '') + clock(p.start) + ' &ndash; ' + clock(p.stop) + '</div>' +
+        '<div class="tt">' + escapeHtml(p.title || 'Sin título') + '</div>' +
+        (p.subtitle ? '<div class="st">' + escapeHtml(p.subtitle) + '</div>' : '') +
+        (p.desc && i < 2 ? '<div class="ds">' + escapeHtml(p.desc) + '</div>' : '') +
+        (live ? '<div class="pg"><i style="width:' + Math.round(100 * (t - p.start) / (p.stop - p.start)) + '%"></i></div>' : '') +
+        '</div>';
+    }
+    $('gList').innerHTML = html;
+  }
+
+  function closeGuide() {
+    guideChannel = null;
+    show('guide', false);
+    show('menu', true);
+    $('gList').innerHTML = '';
+    renderMenu();
+    return false;
+  }
+
+  $('gBack').onclick = closeGuide;
+  // Dentro del toque, como desde la lista: choose() arranca el video. Si falla, el aviso
+  // aparece en el menú, que queda a la vista.
+  $('gPlay').onclick = function () {
+    var channel = guideChannel;
+    if (!channel) return false;
+    guideChannel = null;
+    show('guide', false);
+    show('menu', true);
+    choose(channel);
     return false;
   };
 
