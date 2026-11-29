@@ -60,7 +60,7 @@ test('el validador guarda los idiomas, el menú los muestra y una falla no los b
   try {
     catalog.start();
     const doble = await until(() => { const r = rowOf(catalog, 'Canal Doble'); return r && r[2] === 'ok' && r; }, 10000, 'Canal Doble validado');
-    assert.equal(doble.length, 4, 'fila [id, nombre, estado, idiomas]');
+    assert.equal(doble.length, 5, 'fila [id, nombre, estado, idiomas, guía]');
     assert.equal(doble[3], 'spa,eng');
     assert.deepEqual(catalog.audioOf(doble[0]), { audio: ['eng', 'spa', 'spa'], renditions: ['spa'] });
     assert.ok(state.ranges.every((r) => r === 'bytes=0-4095'), 'pide los primeros 4 KB: ' + state.ranges.join(' '));
