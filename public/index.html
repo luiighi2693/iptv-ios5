@@ -77,6 +77,13 @@
   .b.dead { background: #5a5a5a; }
   .b.checking { background: #ffcc00; -webkit-animation: blink 0.7s infinite alternate; }
   @-webkit-keyframes blink { from { opacity: 1; } to { opacity: 0.2; } }
+  /* Idiomas del audio (ES, ES·EN…); en ámbar si no hay pista en español */
+  #list .lg {
+    float: right; margin: 21px 0 0 12px; padding: 0 8px; line-height: 28px;
+    font-size: 15px; font-weight: bold; color: #8ab4e8; border: 1px solid #3d5778;
+    -webkit-border-radius: 6px; border-radius: 6px;
+  }
+  #list .lg.warn { color: #ffb340; border-color: #8a5a14; }
   #list .v {
     float: right; margin: 15px 0 0 16px; padding: 0 16px; line-height: 42px;
     font-size: 18px; color: #ddd; background: #333;
@@ -198,7 +205,8 @@
   var movieId = null;   // la película que se está mirando (para guardar por dónde va)
   var lastSaved = 0;
 
-  // Menú: { active, play, groups: [{ name, channels: [[id, nombre, estado], ...] }] }
+  // Menú: { active, play, groups: [{ name, channels: [[id, nombre, estado, idiomas], ...] }] }
+  // idiomas: los del audio, separados por coma ('spa,eng'), 'und' sin etiqueta o '' sin datos.
   // estado: 'ok' (verde), 'pending' (amarillo), 'dead' (gris); 'checking' sólo existe acá.
   var catalog = null;
   var groupIndex = -1;  // -1: lista de categorías
@@ -208,6 +216,7 @@
   var folded = {};      // id → nombre en minúsculas y sin acentos
   var searchTimer = null;
   var STATUS_RANK = { ok: 0, pending: 1, checking: 1, dead: 2 };
+  var LANG_LABELS = { spa: 'ES', eng: 'EN', por: 'PT', fra: 'FR', deu: 'DE', ita: 'IT', cat: 'CA' };
 
   function $(id) { return document.getElementById(id); }
   function setText(id, value) { $(id).textContent = value; }
@@ -400,6 +409,16 @@
       group.channels.length + '</span>' + escapeHtml(group.name) + '</a>';
   }
 
+  // Sin datos o sin etiqueta no se muestra nada: no se puede afirmar un idioma.
+  function langBadge(langs) {
+    var codes, labels = [], i;
+    if (!langs || langs === 'und') return '';
+    codes = langs.split(',');
+    // Los códigos vienen de la PMT del stream (bytes de un tercero): escapados.
+    for (i = 0; i < codes.length && i < 3; i++) labels.push(LANG_LABELS[codes[i]] || escapeHtml(codes[i].slice(0, 2).toUpperCase()));
+    return '<span class="lg' + (langs.indexOf('spa') === -1 ? ' warn' : '') + '">' + labels.join('&middot;') + '</span>';
+  }
+
   function channelRow(key, channel) {
     var status = channel[2] || 'ok';
     var on = channel[0] === catalog.active;
@@ -407,7 +426,7 @@
     // La página de TARGET_URL la captura Chrome: no hay chequeo rápido que hacerle.
     var button = channel[0].indexOf('page:') === 0 ? '' : '<span class="v" data-v="1">' + label + '</span>';
     return '<a href="#" data-key="' + key + '"' + (on ? ' class="on"' : status === 'dead' ? ' class="dead"' : '') + '>' +
-      button + '<span class="b ' + status + '"></span>' + (on ? '&#9654; ' : '') + escapeHtml(channel[1]) + '</a>';
+      button + langBadge(channel[3]) + '<span class="b ' + status + '"></span>' + (on ? '&#9654; ' : '') + escapeHtml(channel[1]) + '</a>';
   }
 
   function renderMenu() {

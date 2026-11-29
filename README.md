@@ -45,6 +45,7 @@ PORT=3000                    # el iPad entra por http://IP-DE-LA-PC:3000/<clave>
 PROVIDERS=pluto,https://iptv-org.github.io/iptv/languages/spa.m3u   # fuentes separadas por coma: "pluto" o URLs de listas M3U
 M3U_ALLOW=                               # regex opcional sobre "nombre url": si está, sólo entran los canales que coinciden
 PLUTO_CATEGORIES=                        # regex para quedarte con algunas categorías de Pluto (ej. "españ|movies")
+AUDIO_LANG=es                            # idioma de audio preferido en los canales con varias pistas
 DATA_DIR=./data                          # estado: canal elegido, último enlace, catálogo, salud de los canales
 
 # Capturador
@@ -127,6 +128,10 @@ Las fuentes se leen al arrancar y cada 12 h, y el catálogo se guarda en `DATA_D
 - **Validación progresiva.** Un validador en segundo plano prueba los canales de las listas de a 40, empezando por los nunca probados: el canal está vivo sólo si **baja un segmento de verdad** (hay CDNs que entregan la playlist y rechazan el video por región). Los vivos se re-chequean cada 6 h; los caídos, cada vez más espaciado (30 min, 1 h, 2 h… hasta 1 día), porque muchos no son 24/7. Un vivo pasa a gris recién a la segunda falla seguida. El historial se guarda en `DATA_DIR/health.json`.
 - **Validar a mano.** Cada canal tiene un botón **Validar / Revalidar**: el foco titila mientras se prueba y queda verde o gris en el momento. A mano manda el resultado: una falla ya lo deja en gris. En los de Pluto pide una sesión nueva a su API y baja un segmento.
 - **Buscador.** Arriba a la derecha: busca por nombre en todas las categorías, sin importar mayúsculas ni acentos ("clasico" encuentra "Cine Clásico"). **Volver** limpia la búsqueda.
+- **Idioma del audio.** Cada canal muestra los idiomas que declara su stream: **ES**, **ES·EN** o **EN**. En ámbar si no hay pista en español: muchos canales "LatAm" o "Latin America" vienen sólo en inglés, y el nombre no lo dice. El dato sale del propio stream, porque la lista de iptv-org declara "español" para todos sus canales:
+  - El validador lee la tabla PMT de los primeros 4 KB de un segmento (cada pista de audio con su idioma) y las pistas `EXT-X-MEDIA` de la master. Lo guarda en `health.json`.
+  - Si un canal trae varias pistas, ffmpeg usa **la primera en `AUDIO_LANG`**. Antes usaba siempre la primera pista, y canales como TNT o Cartoon Network Latin America, que traen el inglés primero, salían en inglés aunque tuvieran español.
+  - Sin etiqueta no se muestra nada. Pluto cifra sus segmentos, así que de Pluto sólo se ven las pistas `EXT-X-MEDIA`. La etiqueta es lo que declara la emisora: si la emisora se equivoca, la etiqueta también.
 - **Sin duplicados.** Los canales de Pluto que aparecen en la lista y también en su catálogo van directo por la API, sin el redirector de terceros (`jmp2.uk`) que usa iptv-org.
 - **Un canal a la vez.** Hay un solo ffmpeg y la CPU da para un stream. Cambiar de canal corta el anterior y el nuevo arranca en unos 3–5 s; el iPad nunca recibe segmentos del canal anterior.
 - Las categorías de la lista se traducen y ordenan de más a menos canales (las de menos de 3 van a "Otros"). Después vienen las de Pluto, con las en español primero.
@@ -292,6 +297,7 @@ El botón usa el `<video>` nativo, que usa el mismo decodificador por hardware q
 | Una película no aparece | Recién copiada: espera a que termine de copiarse | Esperá un minuto. Si no aparece nunca, revisá en el log la línea `[películas] carpeta:` y la extensión del archivo |
 | "No se pudo preparar este archivo" | Archivo dañado, incompleto o sin video | El log dice el motivo (`[películas] no pude convertir…`). Volvé a copiarlo: al cambiar de tamaño se reintenta solo |
 | Muchos canales en gris | Caídos, fuera de horario (no son 24/7) o bloqueados por región para el servidor | Nada: el validador los reintenta solo, cada vez más espaciado. **Revalidar** prueba uno en el momento |
+| Un canal con etiqueta **ES** se escucha en otro idioma | La emisora etiquetó mal la pista, o cambió desde el último chequeo | **Revalidar** vuelve a leer las pistas. Si la etiqueta sigue mal, es un error de la emisora |
 
 ## API
 

@@ -12,7 +12,7 @@ const { normalizeLang, parseTsAudio, renditionLanguages, audioIndex, languageSum
 const fixture = (name) => fs.readFileSync(path.join(__dirname, 'fixtures', name));
 
 test('normalizeLang unifica códigos de 2 y 3 letras, regiones y mayúsculas', () => {
-  for (const code of ['es', 'ES', 'spa', 'esp', 'es-419', 'es-MX', 'es_AR', ' spa ']) assert.equal(normalizeLang(code), 'spa', code);
+  for (const code of ['es', 'ES', 'spa', 'esp', 'es-419', 'es-MX', 'es_AR', ' spa ', 'esl', 'esn']) assert.equal(normalizeLang(code), 'spa', code);
   for (const code of ['en', 'eng', 'en-US', 'EN']) assert.equal(normalizeLang(code), 'eng', code);
   for (const code of ['pt', 'por', 'pt-BR']) assert.equal(normalizeLang(code), 'por', code);
   for (const code of ['fr', 'fra', 'fre']) assert.equal(normalizeLang(code), 'fra', code);
