@@ -17,6 +17,8 @@ const express = require('express');
 const { createHlsProxy, FORWARD_HEADERS, PLAYLIST_TYPE } = require('./lib/hls-proxy');
 const { createTranscoder } = require('./lib/transcoder');
 const { createCatalog, createSource, channelFromUrl } = require('./lib/channels');
+const { createEpg } = require('./lib/epg');
+const { fetchPlutoTimelines } = require('./lib/pluto');
 const { audioIndex } = require('./lib/audio-langs');
 const { createYouTube } = require('./lib/youtube');
 const { createMovies } = require('./lib/movies');
@@ -178,6 +180,21 @@ const transcoder = TRANSCODE
     })
   : null;
 
+const EPG_REFRESH_MS = 6 * 3600 * 1000;
+const epg = CHANNELS
+  ? createEpg({ dataDir: DATA_DIR, plutoGuide: (id) => fetchPlutoTimelines(id), log })
+  : null;
+let epgRefreshing = null;
+let epgCatalogAt = 0;
+let epgTimer = null;
+
+function refreshEpg() {
+  if (!epg || !catalog || epgRefreshing) return;
+  epgRefreshing = epg.refresh(catalog.channels()).finally(() => {
+    epgRefreshing = null;
+  });
+}
+
 const catalog = CHANNELS
   ? createCatalog({
       file: CATALOG_FILE,
@@ -188,6 +205,7 @@ const catalog = CHANNELS
       pluto: PROVIDERS.includes('pluto'),
       plutoCategories: process.env.PLUTO_CATEGORIES ? new RegExp(process.env.PLUTO_CATEGORIES, 'i') : null,
       audioLang: AUDIO_LANG,
+      hasGuide: (ch) => Boolean(epg && epg.has(ch)),
       log,
       onBuilt() {
         const fresh = channel && catalog.get(channel.id);
@@ -196,6 +214,11 @@ const catalog = CHANNELS
           writeJson(CHANNEL_FILE, { channel, targetUrl: TARGET_URL || null });
         }
         if (!channel && catalog.first()) selectChannel(catalog.first(), 'primer canal del catálogo');
+        // onBuilt corre también tras cada tanda del validador; refrescamos sólo al rearmar el catálogo.
+        if (catalog.updatedAt && catalog.updatedAt !== epgCatalogAt) {
+          epgCatalogAt = catalog.updatedAt;
+          refreshEpg();
+        }
       },
     })
   : null;
@@ -294,6 +317,16 @@ app.post('/api/validate', express.json({ limit: '4kb' }), express.text({ limit: 
   res.set('Cache-Control', 'no-store').json({ id, status });
 });
 
+app.get('/api/guide', async (req, res) => {
+  if (!catalog || !epg) return res.status(404).type('text').send('el menú de canales está apagado (SCRAPER=0)');
+  const id = typeof req.query.id === 'string' ? req.query.id.trim() : '';
+  const ch = catalog.get(id);
+  if (!ch) return res.status(404).type('text').send('canal desconocido');
+  const programmes = await epg.programmes(ch);
+  if (!programmes.length) return res.status(404).type('text').send('sin programación para este canal');
+  res.set('Cache-Control', 'no-store').json({ id: ch.id, name: ch.name, programmes });
+});
+
 app.get('/api/status', (req, res) => {
   res.set('Cache-Control', 'no-store').json({
     mode: TRANSCODE ? 'transcode' : 'proxy',
@@ -384,6 +417,7 @@ app.listen(PORT, HOST, () => {
   const first = initialChannel();
   if (first) selectChannel(first, 'inicio');
   catalog.start();
+  epgTimer = setInterval(refreshEpg, EPG_REFRESH_MS);
 });
 
 function lanAddresses() {
@@ -398,6 +432,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
     log('Cerrando…');
     const transcoding = transcoder ? transcoder.stop() : null;
     if (catalog) catalog.stop();
+    if (epgTimer) clearInterval(epgTimer);
     if (movies) movies.stop();
     if (refresher) await refresher.stop();
     await transcoding;
