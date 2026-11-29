@@ -6,7 +6,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "scraper": "node scraper.js"
+    "scraper": "node scraper.js",
+    "test": "node --test test/*.test.js"
   },
   "engines": {
     "node": ">=22"
