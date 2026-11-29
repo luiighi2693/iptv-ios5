@@ -9,6 +9,7 @@ try {
   // sin .env: se usan las variables del entorno
 }
 
+const { spawn } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
@@ -52,6 +53,8 @@ const PROVIDERS = (process.env.PROVIDERS ?? legacyProviders())
 const M3U_URLS = PROVIDERS.filter((p) => /^https?:\/\//i.test(p));
 const M3U_ALLOW = process.env.M3U_ALLOW ? new RegExp(process.env.M3U_ALLOW, 'i') : null;
 const AUDIO_LANG = process.env.AUDIO_LANG || 'es';
+const EPG_GRABBER_DIR = process.env.EPG_GRABBER_DIR ?? path.join(os.homedir(), '.local/share/iptv-org-epg');
+const EPG_GRABBER_TIMEOUT_MS = 30 * 60 * 1000;
 
 // Antes de PROVIDERS se configuraban por separado: PLUTO_CATALOG y M3U_URLS.
 function legacyProviders() {
@@ -181,8 +184,91 @@ const transcoder = TRANSCODE
   : null;
 
 const EPG_REFRESH_MS = 6 * 3600 * 1000;
+let activeGrabber = null;
+
+function createEpgGrabber(dir) {
+  if (!dir) return undefined;
+  if (!fs.existsSync(path.join(dir, 'scripts/commands/epg/grab.ts'))) {
+    log(`[epg] sin grabber de iptv-org en ${dir}: sólo Pluto e i.mjh.nz`);
+    return undefined;
+  }
+  return (channelsFile, outputFile) => new Promise((resolve, reject) => {
+    const child = spawn('/usr/bin/nice', [
+      '-n', '15',
+      process.execPath,
+      '-r', '@swc-node/register',
+      'scripts/commands/epg/grab.ts',
+      `--channels=${path.resolve(channelsFile)}`,
+      `--output=${path.resolve(outputFile)}`,
+      '--days=2',
+      '--maxConnections=5',
+    ], {
+      cwd: dir,
+      // stdout se ignora para no llenar el buffer del pipe con el progreso del grabber.
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    activeGrabber = child;
+
+    const tail = [];
+    let stderrBuf = '';
+    let timedOut = false;
+    let settled = false;
+
+    const finish = (err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (activeGrabber === child) activeGrabber = null;
+      if (err) reject(err);
+      else resolve();
+    };
+
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill('SIGKILL');
+    }, EPG_GRABBER_TIMEOUT_MS);
+    timer.unref();
+
+    child.stderr.on('data', (chunk) => {
+      stderrBuf += chunk.toString('utf8');
+      const lines = stderrBuf.split(/\r?\n/);
+      stderrBuf = lines.pop();
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (trimmed) {
+          tail.push(trimmed);
+          if (tail.length > 10) tail.shift();
+        }
+      }
+    });
+
+    child.on('error', (err) => finish(err));
+
+    child.on('close', (code, signal) => {
+      const last = stderrBuf.trim();
+      if (last) {
+        tail.push(last);
+        if (tail.length > 10) tail.shift();
+      }
+      if (code === 0) return finish();
+      const detail = tail.slice(-5).join(' | ');
+      if (timedOut) {
+        return finish(new Error(`timeout tras 30 min${detail ? `: ${detail}` : ''}`));
+      }
+      const reason = signal ? `señal ${signal}` : `código ${code}`;
+      finish(new Error(detail ? `${reason}: ${detail}` : reason));
+    });
+  });
+}
+
+const epgGrabber = CHANNELS ? createEpgGrabber(EPG_GRABBER_DIR) : undefined;
 const epg = CHANNELS
-  ? createEpg({ dataDir: DATA_DIR, plutoGuide: (id) => fetchPlutoTimelines(id), log })
+  ? createEpg({
+      dataDir: DATA_DIR,
+      plutoGuide: (id) => fetchPlutoTimelines(id),
+      ...(epgGrabber ? { runGrabber: epgGrabber } : {}),
+      log,
+    })
   : null;
 let epgRefreshing = null;
 let epgCatalogAt = 0;
@@ -433,6 +519,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
     const transcoding = transcoder ? transcoder.stop() : null;
     if (catalog) catalog.stop();
     if (epgTimer) clearInterval(epgTimer);
+    if (activeGrabber) activeGrabber.kill('SIGKILL');
     if (movies) movies.stop();
     if (refresher) await refresher.stop();
     await transcoding;
