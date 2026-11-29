@@ -150,9 +150,11 @@ TRANSCODE=1
 
 El botón **YOUTUBE** abre un buscador. Muestra 20 videos con miniatura, duración y canal, en páginas que entran en la pantalla. Tocás uno y arranca en unos 5 s, con avance y retroceso.
 
-- **Cómo funciona.** [yt-dlp](https://github.com/yt-dlp/yt-dlp) busca y resuelve cada video. YouTube ya ofrece una versión HLS para iOS: video H.264 Main en TS y audio AAC, en playlists separadas con los mismos cortes. No está claro que el reproductor de iOS 5 soporte el audio en pista aparte, así que el servidor junta video y audio en cada segmento con `ffmpeg -c copy`, sin recodificar. El iPad recibe un HLS común y la CPU casi no trabaja.
-- **Calidad.** 480p por defecto (`YT_MAX_HEIGHT`): H.264 Main, que el iPad 1 decodifica por hardware.
-- **Idioma.** YouTube responde según el país del servidor: desde Estados Unidos traduce los títulos al inglés y elige el audio en inglés. Con `YT_LANG=es`, que es el valor por defecto, los títulos y las búsquedas salen en español. En el audio se prefiere la pista en español, sea original o doblada (muchos videos en inglés traen doblaje automático); si no hay, se usa la original.
+- **Cómo funciona.** [yt-dlp](https://github.com/yt-dlp/yt-dlp) busca y resuelve cada video. El iPad abre `/yt/<id>/play`, que redirige al primer camino que funcione ese día. YouTube va cerrando formatos (pasa sus clientes a "SABR-only", ver [yt-dlp #12482](https://github.com/yt-dlp/yt-dlp/issues/12482)), y qué formato entrega cambia según el video y la semana:
+  1. **MP4 de 360p** (formato 18: H.264 Baseline + AAC, el que YouTube les servía a los iPhone viejos). Se reenvía tal cual, con los rangos que pida el iPad para adelantar. Sin ffmpeg, sin CPU. Antes de elegirlo se prueba un byte, porque a veces aparece pero googlevideo lo rechaza con 403.
+  2. **HLS de 480p** (`YT_MAX_HEIGHT`): video H.264 Main en TS y audio AAC, en playlists separadas con los mismos cortes. No está claro que iOS 5 soporte el audio en pista aparte, así que el servidor junta video y audio en cada segmento con `ffmpeg -c copy`.
+- **Idioma.** YouTube responde según el país del servidor: desde Estados Unidos traduce los títulos al inglés. Con `YT_LANG=es`, que es el valor por defecto, los títulos y las búsquedas salen en español. En HLS se prefiere la pista de audio en español, sea original o doblada; el MP4 de 360p trae solo el audio original, así que un video en inglés suena en inglés aunque tenga doblaje.
+- **Un video que falla** queda marcado un minuto (no se lanza un yt-dlp en cada reintento), y el iPad deja de reintentar al tercer error seguido.
 - **Qué no entra.** Las transmisiones en vivo de YouTube se filtran de los resultados, porque su playlist cambia todo el tiempo. Tampoco entran los videos con restricción de edad o solo para miembros: el servidor no inicia sesión en YouTube.
 - **Instalación.** Hace falta `yt-dlp` en el `PATH` del servidor, o en `YTDLP_PATH`. Por ejemplo, el binario oficial para macOS en `~/.local/bin/yt-dlp`, verificado contra el `SHA2-256SUMS` del release. También usa Node para resolver los desafíos de YouTube; usa el mismo que corre el servidor.
 - **Actualización.** El servidor corre `yt-dlp -U` al arrancar y una vez por día: YouTube cambia seguido y un yt-dlp viejo deja de andar.
@@ -307,7 +309,7 @@ Todas las rutas van bajo `/<clave>/` (por ejemplo, `/<clave>/api/status`). Sin l
 | `GET` | `/tv/index.m3u8` | Stream transcodificado (con `TRANSCODE=1`). |
 | `GET` | `/yt/search?q=texto` | Búsqueda en YouTube: `{ items: [[id, título, canal, segundos]] }`. |
 | `GET` | `/yt/thumb/<id>.jpg` | Miniatura de un video, por HTTP plano. |
-| `GET` | `/yt/<id>/index.m3u8` | Video de YouTube como HLS VOD, con video y audio juntos en cada segmento. |
+| `GET` | `/yt/<id>/play` | Resuelve el video y redirige a `video.mp4` (MP4 de 360p, con rangos) o a `index.m3u8` (HLS VOD, con video y audio juntos en cada segmento). |
 | `GET` | `/movies/list` | Películas: `{ items: [[id, título, segundos, estado, % preparado, segundo donde quedó]] }`. Estado: `ready`, `converting`, `queued`, `copying` o `error`. |
 | `GET` | `/movies/<id>/index.m3u8` | Película convertida, como HLS VOD (también `poster.jpg`). |
 | `POST` | `/movies/<id>/position` | Guarda por dónde va (segundos, en texto plano). |

@@ -180,6 +180,8 @@
   var watchTitle = '';  // qué dice la barra del reproductor
   var vod = false;      // un video de YouTube (con principio y fin) en vez de un canal en vivo
   var resumeAt = 0;     // segundo donde retomar un video tras reconectar
+  var failures = 0;     // errores seguidos sin llegar a reproducir
+  var VOD_MAX_FAILURES = 3;
   var returnTo = 'home';
 
   // YouTube: [[id, título, canal, segundos], ...] de la última búsqueda
@@ -632,7 +634,7 @@
     item = ytItems[parseInt(el.getAttribute('data-key'), 10)];
     // Sin pedidos previos: play() tiene que salir dentro del toque. La playlist tarda unos
     // segundos (el servidor resuelve el video) y el reproductor la espera.
-    return openPlayer('yt/' + item[0] + '/index.m3u8', { title: item[1], vod: true, from: 'yt' });
+    return openPlayer('yt/' + item[0] + '/play', { title: item[1], vod: true, from: 'yt' });
   };
 
   $('ytForm').onsubmit = ytSearch;
@@ -782,6 +784,7 @@
     movieId = options.movie || null;
     resumeAt = options.position || 0; // una película que quedó por la mitad sigue desde ahí
     lastSaved = now();
+    failures = 0;
     askedFullscreen = false;
     lastTime = -1;
     frozenPolls = 0;
@@ -825,6 +828,12 @@
     var v = video();
     if (!watching) return;
     if (vod && v.currentTime > 0) resumeAt = v.currentTime;
+    // Un canal en vivo vuelve solo; un video que falla una y otra vez no va a arrancar.
+    if (vod && ++failures >= VOD_MAX_FAILURES) {
+      clearTimeout(retryTimer);
+      setMsg('No se pudo reproducir. Tocá Volver y probá con otro.');
+      return;
+    }
     setMsg(reason + ' · reconectando…');
     clearTimeout(retryTimer);
     retryTimer = setTimeout(function () {
@@ -848,6 +857,7 @@
 
   var v = video();
   v.addEventListener('playing', function () {
+    failures = 0;
     if (vod) setMsg(watchTitle);
     else setMsg(channelName ? 'En vivo · ' + channelName : 'En vivo');
     if (!askedFullscreen && v.webkitEnterFullscreen) {
