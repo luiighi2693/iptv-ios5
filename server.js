@@ -56,7 +56,8 @@ const PROVIDERS = (process.env.PROVIDERS ?? legacyProviders())
 const M3U_URLS = PROVIDERS.filter((p) => /^https?:\/\//i.test(p));
 const M3U_ALLOW = process.env.M3U_ALLOW ? new RegExp(process.env.M3U_ALLOW, 'i') : null;
 const AUDIO_LANG = process.env.AUDIO_LANG || 'es';
-const WHISPER_BINS = ['/usr/local/bin/whisper-cli', '/opt/homebrew/bin/whisper-cli'];
+// ~/.local/bin primero: whisper.cpp se compila solo con CMake (Homebrew arrastra LLVM y Rust).
+const WHISPER_BINS = [path.join(os.homedir(), '.local/bin/whisper-cli'), '/usr/local/bin/whisper-cli', '/opt/homebrew/bin/whisper-cli'];
 const WHISPER_PATH = process.env.WHISPER_PATH
   ? process.env.WHISPER_PATH.replace(/^~(?=\/|$)/, os.homedir())
   : WHISPER_BINS.find((p) => fs.existsSync(p)) || '';

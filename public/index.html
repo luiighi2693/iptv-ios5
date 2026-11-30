@@ -84,6 +84,7 @@
     -webkit-border-radius: 6px; border-radius: 6px;
   }
   #list .lg.warn { color: #ffb340; border-color: #8a5a14; }
+  #list .lg.heard { border-style: dashed; } /* detectado de oído, no declarado por el stream */
 
   /* Guía de un canal: lo que está al aire, destacado y con cuánto falta, y lo que sigue */
   #gPlay { float: right; margin-top: 8px; background: #1f8a3b; }
@@ -426,14 +427,17 @@
       group.channels.length + '</span>' + escapeHtml(group.name) + '</a>';
   }
 
-  // Sin datos o sin etiqueta no se muestra nada: no se puede afirmar un idioma.
+  // Sin datos o sin etiqueta no se muestra nada: no se puede afirmar un idioma. Con "~" adelante
+  // es lo que se escuchó (whisper), no lo que declara el stream: borde punteado.
   function langBadge(langs) {
-    var codes, labels = [], i;
+    var codes, labels = [], i, heard;
     if (!langs || langs === 'und') return '';
+    heard = langs.charAt(0) === '~';
+    if (heard) langs = langs.slice(1);
     codes = langs.split(',');
     // Los códigos vienen de la PMT del stream (bytes de un tercero): escapados.
     for (i = 0; i < codes.length && i < 3; i++) labels.push(LANG_LABELS[codes[i]] || escapeHtml(codes[i].slice(0, 2).toUpperCase()));
-    return '<span class="lg' + (langs.indexOf('spa') === -1 ? ' warn' : '') + '">' + labels.join('&middot;') + '</span>';
+    return '<span class="lg' + (heard ? ' heard' : '') + (langs.indexOf('spa') === -1 ? ' warn' : '') + '">' + labels.join('&middot;') + '</span>';
   }
 
   function channelRow(key, channel) {
