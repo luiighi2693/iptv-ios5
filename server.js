@@ -20,7 +20,8 @@ const { createTranscoder } = require('./lib/transcoder');
 const { createCatalog, createSource, channelFromUrl } = require('./lib/channels');
 const { createEpg } = require('./lib/epg');
 const { fetchPlutoTimelines } = require('./lib/pluto');
-const { audioIndex } = require('./lib/audio-langs');
+const { audioIndex, languageSummary } = require('./lib/audio-langs');
+const { createLangDetector, createHearing } = require('./lib/langid');
 const { createYouTube } = require('./lib/youtube');
 const { createMovies } = require('./lib/movies');
 const { readConfig, startRefresher } = require('./scraper');
@@ -31,6 +32,7 @@ const CLIP_SECRET = process.env.CLIP_SECRET || '';
 const TRANSCODE = process.env.TRANSCODE === '1';
 const CHANNELS = process.env.SCRAPER !== '0';
 const YOUTUBE = process.env.YOUTUBE !== '0';
+const LANGID = process.env.LANGID !== '0';
 const MOVIES_DIR = process.env.MOVIES === '0' ? null : process.env.MOVIES_DIR || path.join(__dirname, 'peliculas');
 const TARGET_URL = process.env.TARGET_URL || '';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -38,6 +40,7 @@ const CLIP_FILE = path.join(DATA_DIR, 'clip.json');
 const CHANNEL_FILE = path.join(DATA_DIR, 'channel.json');
 const CATALOG_FILE = path.join(DATA_DIR, 'catalog.json');
 const HEALTH_FILE = path.join(DATA_DIR, 'health.json');
+const HEARD_FILE = path.join(DATA_DIR, 'heard.json');
 const ACCESS_KEY_FILE = path.join(DATA_DIR, 'access-key.txt');
 // Todo vive bajo /<clave>/: sin la clave no hay página, ni API, ni video.
 const ACCESS_KEY = accessKey();
@@ -53,6 +56,13 @@ const PROVIDERS = (process.env.PROVIDERS ?? legacyProviders())
 const M3U_URLS = PROVIDERS.filter((p) => /^https?:\/\//i.test(p));
 const M3U_ALLOW = process.env.M3U_ALLOW ? new RegExp(process.env.M3U_ALLOW, 'i') : null;
 const AUDIO_LANG = process.env.AUDIO_LANG || 'es';
+const WHISPER_BINS = ['/usr/local/bin/whisper-cli', '/opt/homebrew/bin/whisper-cli'];
+const WHISPER_PATH = process.env.WHISPER_PATH
+  ? process.env.WHISPER_PATH.replace(/^~(?=\/|$)/, os.homedir())
+  : WHISPER_BINS.find((p) => fs.existsSync(p)) || '';
+const WHISPER_MODEL = process.env.WHISPER_MODEL
+  ? process.env.WHISPER_MODEL.replace(/^~(?=\/|$)/, os.homedir())
+  : path.join(os.homedir(), '.local/share/whisper/ggml-base.bin');
 const EPG_GRABBER_DIR = process.env.EPG_GRABBER_DIR ?? path.join(os.homedir(), '.local/share/iptv-org-epg');
 const EPG_GRABBER_TIMEOUT_MS = 30 * 60 * 1000;
 
@@ -281,6 +291,8 @@ function refreshEpg() {
   });
 }
 
+let hearing = null;
+
 const catalog = CHANNELS
   ? createCatalog({
       file: CATALOG_FILE,
@@ -292,6 +304,7 @@ const catalog = CHANNELS
       plutoCategories: process.env.PLUTO_CATEGORIES ? new RegExp(process.env.PLUTO_CATEGORIES, 'i') : null,
       audioLang: AUDIO_LANG,
       hasGuide: (ch) => Boolean(epg && epg.has(ch)),
+      heardLanguage: (id) => (hearing ? hearing.languageOf(id) : ''),
       log,
       onBuilt() {
         const fresh = channel && catalog.get(channel.id);
@@ -308,6 +321,49 @@ const catalog = CHANNELS
       },
     })
   : null;
+
+if (catalog && LANGID) {
+  if (!WHISPER_PATH || !fs.existsSync(WHISPER_PATH) || !fs.existsSync(WHISPER_MODEL)) {
+    log('[idioma] sin whisper.cpp o sin modelo: no se detecta de oído');
+  } else {
+    const detector = createLangDetector({
+      ffmpegPath: process.env.FFMPEG_PATH || 'ffmpeg',
+      whisperPath: WHISPER_PATH,
+      modelPath: WHISPER_MODEL,
+      log,
+    });
+    hearing = createHearing({
+      file: HEARD_FILE,
+      candidates() {
+        const m3u = [];
+        const pluto = [];
+        const seen = new Set();
+        for (const group of catalog.groups()) {
+          for (const [id, , status] of group.channels) {
+            if (status !== 'ok' || id.startsWith('page:') || seen.has(id)) continue;
+            seen.add(id);
+            const ch = catalog.get(id);
+            if (!ch || !ch.source || ch.source.type === 'page') continue;
+            const audio = catalog.audioOf(id);
+            const streamLangs = languageSummary(audio && audio.audio, audio && audio.renditions, AUDIO_LANG);
+            if (streamLangs !== '' && streamLangs !== 'und') continue;
+            if (ch.source.type === 'm3u') m3u.push(ch);
+            else if (ch.source.type === 'pluto') pluto.push(ch);
+          }
+        }
+        return [...m3u, ...pluto];
+      },
+      sourceOf: async (ch) => {
+        const { source } = ch;
+        if (source.type === 'm3u') return { url: source.url, headers: source.headers || {} };
+        if (source.type === 'pluto') return await createSource(ch, log)();
+        throw new Error(`fuente no soportada: ${source.type}`);
+      },
+      detect: (source) => detector.detect(source),
+      log,
+    });
+  }
+}
 
 const app = express();
 app.disable('x-powered-by');
@@ -503,6 +559,7 @@ app.listen(PORT, HOST, () => {
   const first = initialChannel();
   if (first) selectChannel(first, 'inicio');
   catalog.start();
+  if (hearing) hearing.start();
   epgTimer = setInterval(refreshEpg, EPG_REFRESH_MS);
 });
 
@@ -518,6 +575,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
     log('Cerrando…');
     const transcoding = transcoder ? transcoder.stop() : null;
     if (catalog) catalog.stop();
+    if (hearing) hearing.stop();
     if (epgTimer) clearInterval(epgTimer);
     if (activeGrabber) activeGrabber.kill('SIGKILL');
     if (movies) movies.stop();
