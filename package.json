@@ -15,5 +15,8 @@
   "dependencies": {
     "express": "^4.22.3",
     "puppeteer": "^25.17.0"
+  },
+  "devDependencies": {
+    "acorn": "^8.19.0"
   }
 }
