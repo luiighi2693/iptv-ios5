@@ -20,7 +20,7 @@ const { createTranscoder } = require('./lib/transcoder');
 const { createCatalog, createSource, channelFromUrl } = require('./lib/channels');
 const { createEpg } = require('./lib/epg');
 const { fetchPlutoTimelines } = require('./lib/pluto');
-const { audioIndex, languageSummary } = require('./lib/audio-langs');
+const { audioIndex, languageSummary, normalizeLang } = require('./lib/audio-langs');
 const { createLangDetector, createHearing } = require('./lib/langid');
 const { createYouTube } = require('./lib/youtube');
 const { createMovies } = require('./lib/movies');
@@ -361,6 +361,7 @@ if (catalog && LANGID) {
         throw new Error(`fuente no soportada: ${source.type}`);
       },
       detect: (source) => detector.detect(source),
+      accept: new Set(['spa', 'eng', 'por', 'fra', 'ita', 'deu', 'cat', normalizeLang(AUDIO_LANG)]),
       log,
     });
   }

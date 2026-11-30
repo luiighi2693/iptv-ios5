@@ -142,3 +142,19 @@ test('createHearing: batch limita cuántos escucha por vuelta; un error de sourc
   assert.equal(hearing.languageOf('c1'), 'spa');
   assert.equal(await hearing.runOnce(), 2);
 });
+
+test('createHearing: accept descarta idiomas que no son creíbles para el catálogo', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hearing-'));
+  const answers = { a: { lang: 'zh', p: 0.79 }, b: { lang: 'por', p: 0.9 } };
+  const hearing = createHearing({
+    file: path.join(dir, 'heard.json'),
+    candidates: () => ['a', 'b'].map((id) => ({ id, name: id, source: { type: 'm3u', url: `http://x/${id}` } })),
+    sourceOf: async (channel) => ({ url: channel.source.url, headers: {} }),
+    detect: async (source) => answers[source.url.slice(-1)],
+    accept: new Set(['spa', 'eng', 'por']),
+    now: () => Date.parse('2026-11-29T12:00:00Z'), log: () => {},
+  });
+  await hearing.runOnce();
+  assert.equal(hearing.languageOf('a'), '', 'chino en una placa: no se muestra');
+  assert.equal(hearing.languageOf('b'), 'por');
+});
