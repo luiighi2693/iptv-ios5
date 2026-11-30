@@ -97,7 +97,7 @@
   #gList .ds { margin-top: 6px; font-size: 17px; line-height: 23px; color: #999; }
   #gList .pg { height: 4px; margin-top: 10px; background: #333; }
   #gList .pg i { display: block; height: 4px; background: #4cd964; }
-  #list .v {
+  #list .v, .media .v {
     float: right; margin: 15px 0 0 16px; padding: 0 16px; line-height: 42px;
     font-size: 18px; color: #ddd; background: #333;
     -webkit-border-radius: 8px; border-radius: 8px;
@@ -121,9 +121,19 @@
   #prev, #ytPrev, #mvPrev { float: left; margin-top: 14px; }
   #next, #ytNext, #mvNext { float: right; margin-top: 14px; }
 
+  #ytCats { display: none; padding: 8px 12px 2px; background: #161616; border-bottom: 1px solid #262626; }
+  #ytCats a {
+    display: inline-block; margin: 0 8px 6px 0; padding: 0 14px; line-height: 36px;
+    font-size: 18px; color: #ccc; text-decoration: none; background: #2a2a2a;
+    -webkit-border-radius: 18px; border-radius: 18px;
+  }
+  #ytCats a.on { color: #fff; font-weight: bold; background: #9c2c2c; }
+
   /* YouTube y películas: miniatura, título (hasta dos líneas) y una línea de datos */
   .media a { display: block; height: 100px; color: #eee; text-decoration: none; border-bottom: 1px solid #262626; overflow: hidden; }
   .media img, .media .ph { display: block; float: left; width: 160px; height: 90px; margin: 5px 18px 5px 12px; background: #222; }
+  .media img.av { width: 76px; height: 76px; margin: 12px 18px 12px 20px; -webkit-border-radius: 38px; border-radius: 38px; }
+  .media .v { margin: 29px 16px 0 16px; }
   .media .t { display: block; margin: 14px 24px 0 0; font-size: 22px; line-height: 28px; max-height: 56px; overflow: hidden; }
   .media .m { display: block; margin: 6px 24px 0 0; font-size: 17px; color: #888; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .media a.off { color: #777; }
@@ -157,6 +167,7 @@
     <form id="ytForm" class="search" action="#"><input id="ytq" type="search" placeholder="Buscar en YouTube" autocomplete="off" autocorrect="off" autocapitalize="off"></form>
     <a id="ytBack" class="back" href="#">&lsaquo; Volver</a><span id="ytTitle" class="title">YouTube</span>
   </div>
+  <div id="ytCats"></div>
   <div id="ytList" class="media"></div>
   <div id="ytPager"><a id="ytPrev" href="#">&lsaquo; Anterior</a><span id="ytPageInfo"></span><a id="ytNext" href="#">Siguiente &rsaquo;</a></div>
 </div>
@@ -209,11 +220,12 @@
   var VOD_MAX_FAILURES = 3;
   var returnTo = 'home';
 
-  // YouTube: [[id, título, canal, segundos], ...] de la última búsqueda
-  var ytItems = null;
-  var ytQuery = '';
-  var ytPage = 0;
-  var ytSeq = 0;        // descarta respuestas de búsquedas anteriores
+  // YouTube: vista actual { kind, cat, title, items, page, query } y pila al entrar a un canal
+  var ytCategories = [];
+  var ytCat = 'destacados';
+  var ytView = null;
+  var ytStack = [];
+  var ytSeq = 0;        // descarta respuestas de pedidos anteriores
 
   // Películas: [[id, título, segundos, estado, % preparado, segundo donde quedó], ...]
   // estado: 'ready', 'converting', 'queued', 'copying' o 'error'
@@ -663,7 +675,11 @@
     return false;
   };
 
-  // ---- YouTube: el servidor busca con yt-dlp y arma un HLS que el iPad lee tal cual.
+  // ---- YouTube: destacados por categoría, canales y búsqueda; el servidor arma el HLS o MP4.
+
+  function ytPageSize() {
+    return Math.max(3, Math.floor((window.innerHeight - BAR_HEIGHT - $('ytCats').offsetHeight - PAGER_HEIGHT) / YT_ROW_HEIGHT));
+  }
 
   function ytNote(text) {
     $('ytList').innerHTML = '<div class="note">' + escapeHtml(text) + '</div>';
@@ -677,33 +693,125 @@
     return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (s < 10 ? '0' : '') + s;
   }
 
+  function subscribers(n) {
+    var v;
+    if (!n || n < 0) return '';
+    if (n >= 999500) {
+      v = n >= 10000000 ? Math.round(n / 1000000) : Math.round(n / 100000) / 10;
+      return String(v).replace('.', ',') + ' M suscriptores';
+    }
+    if (n >= 1000) {
+      v = n >= 9950 ? Math.round(n / 1000) : Math.round(n / 100) / 10;
+      return String(v).replace('.', ',') + ' mil suscriptores';
+    }
+    return n === 1 ? '1 suscriptor' : n + ' suscriptores';
+  }
+
+  function ytCatName(key) {
+    var i;
+    if (key === 'canales') return 'Canales';
+    for (i = 0; i < ytCategories.length; i++) {
+      if (ytCategories[i][0] === key) return ytCategories[i][1];
+    }
+    return key || 'YouTube';
+  }
+
+  function renderYtCats() {
+    var html = '';
+    var i, cat;
+    $('ytq').setAttribute('placeholder', ytCat === 'canales' ? 'Buscar canales' : 'Buscar en YouTube');
+    if (!ytCategories.length) {
+      $('ytCats').innerHTML = '';
+      show('ytCats', false);
+      return;
+    }
+    for (i = 0; i < ytCategories.length; i++) {
+      cat = ytCategories[i];
+      html += '<a href="#" data-cat="' + escapeHtml(cat[0]) + '"' + (ytCat === cat[0] ? ' class="on"' : '') + '>' + escapeHtml(cat[1]) + '</a>';
+    }
+    html += '<a href="#" data-cat="canales"' + (ytCat === 'canales' ? ' class="on"' : '') + '>Canales</a>';
+    $('ytCats').innerHTML = html;
+    show('ytCats', true);
+  }
+
   function openYouTube() {
     show('home', false);
     show('yt', true);
-    if (ytItems) renderYouTube();
-    else ytNote('Escribí qué querés ver y tocá Buscar.');
+    ytStack = [];
+    ytCategories = [];
+    $('ytq').value = '';
+    loadFeatured('destacados');
     return false;
   }
 
   function closeYouTube() {
+    ytSeq++;
+    if (ytStack.length) {
+      ytView = ytStack.pop();
+      ytCat = ytView.cat;
+      renderYouTube();
+      return false;
+    }
+    ytView = null;
+    ytCategories = [];
     show('yt', false);
     show('home', true);
     $('ytList').innerHTML = ''; // suelta las miniaturas: con 256 MB importa
+    $('ytCats').innerHTML = '';
+    show('ytCats', false);
     return false;
+  }
+
+  function loadFeatured(cat) {
+    var seq = ++ytSeq;
+    var url = !cat || cat === 'destacados' ? 'yt/featured' : 'yt/featured?cat=' + encodeURIComponent(cat);
+    ytStack = [];
+    ytCat = cat || 'destacados';
+    ytView = null;
+    renderYtCats();
+    setText('ytTitle', 'Cargando…');
+    ytNote('Cargando…');
+    request('GET', url, null, YT_SEARCH_TIMEOUT_MS, function (status, body) {
+      var data = null;
+      if (seq !== ytSeq) return;
+      if (status === 200) {
+        try { data = JSON.parse(body); } catch (e) { data = null; }
+      }
+      if (!data) {
+        setText('ytTitle', 'YouTube');
+        if (status === 404) return ytNote('YouTube está apagado en el servidor (YOUTUBE=0).');
+        return ytNote('No pude cargar YouTube' + (status && body ? ': ' + body : '') + '. Volvé a intentar.');
+      }
+      if (data.categories) ytCategories = data.categories;
+      ytCat = data.cat || ytCat;
+      ytView = {
+        kind: 'featured',
+        cat: ytCat,
+        title: ytCatName(ytCat),
+        items: data.items || [],
+        page: 0
+      };
+      renderYouTube();
+    });
   }
 
   function ytSearch() {
     var text = $('ytq').value.replace(/^\s+|\s+$/g, '');
-    var seq = ++ytSeq;
+    var byChannel = ytCat === 'canales';
+    var seq, url;
     $('ytq').blur(); // esconde el teclado para que se vean los resultados
     if (!text) return false;
-    ytQuery = text;
-    ytItems = null;
-    ytPage = 0;
+    seq = ++ytSeq;
+    ytStack = [];
+    if (!byChannel) ytCat = '';
+    ytView = null;
+    renderYtCats();
     setText('ytTitle', 'Buscando…');
     ytNote('Buscando "' + text + '" en YouTube…');
-    request('GET', 'yt/search?q=' + encodeURIComponent(text), null, YT_SEARCH_TIMEOUT_MS, function (status, body) {
+    url = 'yt/search?q=' + encodeURIComponent(text) + (byChannel ? '&type=channel' : '');
+    request('GET', url, null, YT_SEARCH_TIMEOUT_MS, function (status, body) {
       var data = null;
+      var items, count;
       if (seq !== ytSeq) return;
       if (status === 200) {
         try { data = JSON.parse(body); } catch (e) { data = null; }
@@ -713,43 +821,140 @@
         if (status === 404) return ytNote('YouTube está apagado en el servidor (YOUTUBE=0).');
         return ytNote('No pude buscar' + (status && body ? ': ' + body : '') + '. Volvé a intentar.');
       }
-      ytItems = data.items;
+      items = data.items || [];
+      count = items.length;
+      ytView = {
+        kind: byChannel ? 'channels' : 'videos',
+        cat: byChannel ? 'canales' : '',
+        title: count + (byChannel ? (count === 1 ? ' canal' : ' canales') : (count === 1 ? ' video' : ' videos')),
+        items: items,
+        page: 0,
+        query: text
+      };
       renderYouTube();
     });
     return false;
   }
 
+  function openYtChannel(id, name) {
+    var seq = ++ytSeq;
+    if (ytView) ytStack.push(ytView);
+    ytCat = '';
+    ytView = null;
+    renderYtCats();
+    setText('ytTitle', 'Cargando…');
+    ytNote('Cargando ' + (name ? '"' + name + '"' : 'el canal') + '…');
+    request('GET', 'yt/channel/' + id, null, YT_SEARCH_TIMEOUT_MS, function (status, body) {
+      var data = null;
+      if (seq !== ytSeq) return;
+      if (status === 200) {
+        try { data = JSON.parse(body); } catch (e) { data = null; }
+      }
+      if (!data) {
+        setText('ytTitle', name || 'YouTube');
+        return ytNote('No pude cargar el canal' + (status && body ? ': ' + body : '') + '. Volvé a intentar.');
+      }
+      ytView = {
+        kind: 'channel',
+        cat: '',
+        title: data.name || name || 'Canal',
+        items: data.items || [],
+        page: 0
+      };
+      renderYouTube();
+    });
+  }
+
+  function ytVideoRow(key, item, withChannel) {
+    var button = withChannel && item[4] ? '<span class="v" data-c="1">Canal</span>' : '';
+    return '<a href="#" data-key="' + key + '">' + button +
+      '<img src="yt/thumb/' + item[0] + '.jpg" width="160" height="90" alt="">' +
+      '<span class="t">' + escapeHtml(item[1]) + '</span>' +
+      '<span class="m">' + escapeHtml(duration(item[3]) + (item[2] ? ' · ' + item[2] : '')) + '</span></a>';
+  }
+
+  function ytChannelRow(key, item) {
+    return '<a href="#" data-key="' + key + '">' +
+      '<img class="av" src="yt/avatar/' + item[0] + '.jpg" width="76" height="76" alt="">' +
+      '<span class="t">' + escapeHtml(item[1]) + '</span>' +
+      '<span class="m">' + escapeHtml(subscribers(item[2])) + '</span></a>';
+  }
+
   function renderYouTube() {
-    var size = Math.max(3, Math.floor((window.innerHeight - BAR_HEIGHT - PAGER_HEIGHT) / YT_ROW_HEIGHT));
-    var count = ytItems.length;
-    var pages = Math.max(1, Math.ceil(count / size));
-    var html = '';
-    var i, item;
-    setText('ytTitle', count + (count === 1 ? ' video' : ' videos'));
-    if (!count) return ytNote('No encontré videos para "' + ytQuery + '".');
-    if (ytPage >= pages) ytPage = pages - 1;
-    // Sólo la página visible: cada fila trae su miniatura.
-    for (i = ytPage * size; i < Math.min(count, (ytPage + 1) * size); i++) {
-      item = ytItems[i];
-      html += '<a href="#" data-key="' + i + '"><img src="yt/thumb/' + item[0] + '.jpg" width="160" height="90" alt="">' +
-        '<span class="t">' + escapeHtml(item[1]) + '</span>' +
-        '<span class="m">' + escapeHtml(duration(item[3]) + (item[2] ? ' · ' + item[2] : '')) + '</span></a>';
+    var size, count, pages, first, last, html = '', i;
+    if (!ytView) return;
+    ytCat = ytView.cat;
+    renderYtCats();
+    setText('ytTitle', ytView.title);
+    if (ytView.kind === 'canales') {
+      ytNote('Escribí el nombre de un canal y tocá Buscar.');
+      return;
+    }
+    size = ytPageSize();
+    count = ytView.items.length;
+    if (!count) {
+      if (ytView.kind === 'channels') return ytNote('No encontré canales para "' + ytView.query + '".');
+      if (ytView.kind === 'videos') return ytNote('No encontré videos para "' + ytView.query + '".');
+      if (ytView.kind === 'channel') return ytNote('Este canal todavía no tiene videos.');
+      return ytNote('No encontré videos en esta categoría.');
+    }
+    pages = Math.max(1, Math.ceil(count / size));
+    if (ytView.page >= pages) ytView.page = pages - 1;
+    first = ytView.page * size;
+    last = Math.min(count, first + size);
+    // Sólo la página visible: cada fila trae su miniatura o su avatar.
+    for (i = first; i < last; i++) {
+      if (ytView.kind === 'channels') html += ytChannelRow(i, ytView.items[i]);
+      else html += ytVideoRow(i, ytView.items[i], ytView.kind !== 'channel');
     }
     $('ytList').innerHTML = html;
     show('ytPager', pages > 1);
-    setText('ytPageInfo', (ytPage + 1) + ' / ' + pages);
-    $('ytPrev').className = ytPage > 0 ? '' : 'off';
-    $('ytNext').className = ytPage < pages - 1 ? '' : 'off';
+    setText('ytPageInfo', (ytView.page + 1) + ' / ' + pages);
+    $('ytPrev').className = ytView.page > 0 ? '' : 'off';
+    $('ytNext').className = ytView.page < pages - 1 ? '' : 'off';
     window.scrollTo(0, 0);
   }
 
+  $('ytCats').onclick = function (event) {
+    var el = event.target;
+    var cat;
+    if (el && el.nodeType === 3) el = el.parentNode;
+    while (el && el !== this && !el.getAttribute('data-cat')) el = el.parentNode;
+    if (!el || el === this) return false;
+    cat = el.getAttribute('data-cat');
+    $('ytq').value = '';
+    if (cat === 'canales') {
+      ytSeq++;
+      ytStack = [];
+      ytCat = 'canales';
+      ytView = { kind: 'canales', cat: 'canales', title: 'Canales', items: null, page: 0 };
+      renderYouTube();
+      return false;
+    }
+    loadFeatured(cat);
+    return false;
+  };
+
   $('ytList').onclick = function (event) {
     var el = event.target;
+    var onChannel = false;
     var item;
     if (el && el.nodeType === 3) el = el.parentNode;
-    while (el && el !== this && !el.getAttribute('data-key')) el = el.parentNode;
-    if (!el || el === this || !ytItems) return false;
-    item = ytItems[parseInt(el.getAttribute('data-key'), 10)];
+    while (el && el !== this && !el.getAttribute('data-key')) {
+      if (el.getAttribute('data-c')) onChannel = true;
+      el = el.parentNode;
+    }
+    if (!el || el === this || !ytView || !ytView.items) return false;
+    item = ytView.items[parseInt(el.getAttribute('data-key'), 10)];
+    if (!item) return false;
+    if (ytView.kind === 'channels') {
+      openYtChannel(item[0], item[1]);
+      return false;
+    }
+    if (onChannel && item[4]) {
+      openYtChannel(item[4], item[2]);
+      return false;
+    }
     // Sin pedidos previos: play() tiene que salir dentro del toque. La playlist tarda unos
     // segundos (el servidor resuelve el video) y el reproductor la espera.
     return openPlayer('yt/' + item[0] + '/play', { title: item[1], vod: true, from: 'yt' });
@@ -757,12 +962,11 @@
 
   $('ytForm').onsubmit = ytSearch;
   $('ytPrev').onclick = function () {
-    if (ytPage > 0) { ytPage--; renderYouTube(); }
+    if (ytView && ytView.page > 0) { ytView.page--; renderYouTube(); }
     return false;
   };
   $('ytNext').onclick = function () {
-    ytPage++;
-    renderYouTube();
+    if (ytView) { ytView.page++; renderYouTube(); }
     return false;
   };
 
@@ -885,9 +1089,12 @@
 
   function load(url) {
     var v = video();
+    var p;
     v.src = url;
     v.load();
-    v.play();
+    p = v.play();
+    // Navegadores modernos devuelven una promesa que rechaza si falla la fuente (lo atiende 'error').
+    if (p && p.then) p.then(null, function () {});
   }
 
   // options: { title, vod, from, movie, position }. Sin options, el canal en vivo.
@@ -928,6 +1135,7 @@
     v.load(); // suelta el decodificador y la RAM: con 256 MB importa
     show('player', false);
     show(returnTo, true);
+    if (returnTo === 'yt' && ytView) renderYouTube();
     if (returnTo === 'mv') loadMovies(); // vuelve con "Seguir desde…" al día
     return false;
   }
@@ -1004,7 +1212,7 @@
   window.onresize = function () {
     layout();
     if (catalog && $('menu').style.display === 'block') renderMenu();
-    if (ytItems && $('yt').style.display === 'block') renderYouTube();
+    if (ytView && $('yt').style.display === 'block') renderYouTube();
     if (mvItems && $('mv').style.display === 'block') renderMovies();
   };
   window.onorientationchange = window.onresize;
