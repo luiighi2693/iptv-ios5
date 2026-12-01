@@ -139,3 +139,26 @@ test('avatar: sólo de canales ya vistos, por https y como JPEG', async () => {
     s.close();
   }
 });
+
+test('featured vencido: responde al instante con lo anterior y renueva en segundo plano', async () => {
+  let clock = Date.parse('2026-11-30T12:00:00Z');
+  const s = await server({ now: () => clock });
+  try {
+    await s.get('/featured?cat=cocina');
+    assert.equal(calls(s.log).length, 1);
+    clock += 3 * 3600 * 1000 + 1; // venció
+    const t0 = Date.now();
+    const stale = await s.get('/featured?cat=cocina');
+    assert.equal(stale.status, 200);
+    assert.equal(stale.body.items.length, 3, 'lo anterior, sin esperar');
+    assert.ok(Date.now() - t0 < 1000);
+    const deadline = Date.now() + 5000;
+    while (calls(s.log).length < 2 && Date.now() < deadline) await new Promise((r) => setTimeout(r, 20));
+    assert.equal(calls(s.log).length, 2, 'renovó en segundo plano');
+    await new Promise((r) => setTimeout(r, 100));
+    await s.get('/featured?cat=cocina');
+    assert.equal(calls(s.log).length, 2, 'ya renovado: no vuelve a llamar');
+  } finally {
+    s.close();
+  }
+});
