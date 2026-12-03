@@ -35,7 +35,8 @@ const CHANNELS = process.env.SCRAPER !== '0';
 const YOUTUBE = process.env.YOUTUBE !== '0';
 const LANGID = process.env.LANGID !== '0';
 const MOVIES_DIR = process.env.MOVIES === '0' ? null : process.env.MOVIES_DIR || path.join(__dirname, 'peliculas');
-const ARCADE = process.env.ARCADE !== '0';
+// Juegos: experimento apagado por defecto (con internet de por medio, el retraso no deja jugar).
+const ARCADE = process.env.ARCADE === '1';
 const ROMS_DIR = process.env.ROMS_DIR || path.join(__dirname, 'juegos');
 const TARGET_URL = process.env.TARGET_URL || '';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');

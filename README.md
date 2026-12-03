@@ -80,7 +80,7 @@ MOVIES_DIR=./peliculas                   # carpeta con los videos (se aceptan su
 MOVIES_HEIGHT=480
 
 # Juegos (ver "Juegos")
-ARCADE=1                                 # 0 = sin el botón de juegos
+ARCADE=0                                 # 1 = prende el servidor de juegos (experimental, ver "Juegos")
 ROMS_DIR=./juegos                        # carpeta con los .zip de MAME
 MAME_PATH=mame                           # binario de MAME
 ARCADE_FPS=30                            # cuadros por segundo que se mandan al iPad
@@ -208,16 +208,15 @@ El botón **PELÍCULAS** lista los videos de `MOVIES_DIR` con portada, duración
 
 Un `.srt` subido para una película que ya estaba lista hace que se convierta de nuevo con los subtítulos grabados. Solo se aceptan videos y `.srt` con nombres simples (sin carpetas ni ocultos), y siempre quedan 5 GB libres en el disco. Las subidas a medias quedan en `MOVIES_DIR/.uploads/`. La página está detrás de la misma clave que la del iPad.
 
-### Juegos
+### Juegos (experimental, apagado)
 
-El botón **JUEGOS** lista los juegos de arcade de `ROMS_DIR` y los juega en el iPad. MAME corre en el servidor, sin ventana ni sonido, y la pantalla llega al iPad como una sucesión de imágenes PNG dentro de un `<img>` (multipart/x-mixed-replace). PNG y no JPEG: en pixel art pesa unas 13 veces menos, y en la conexión del iPad cada byte de más es retraso. Los toques vuelven por POST y se los pasan al juego. Hay **un juego a la vez**: pedir otro apaga el anterior, y si nadie mira se apaga solo al minuto (`ARCADE_IDLE_MS`).
+Un intento de jugar arcade en el iPad: MAME corre en el servidor, sin ventana ni sonido, la pantalla llega como una sucesión de imágenes PNG dentro de un `<img>` (multipart/x-mixed-replace) y los toques vuelven por POST. Funciona, pero **con internet de por medio el retraso ronda los 300 ms**, y para Pac-Man o Galaga hace falta menos de 100-150: no se puede jugar bien. Por eso el iPad no tiene botón de juegos y el servidor de juegos viene apagado. Para jugar arcade conviene un emulador en el mismo aparato (en Android, MAME4droid).
 
-- **Requisito:** `brew install mame` en el servidor (y `ffmpeg`, que ya se usa para el resto). Con otra ruta, `MAME_PATH`.
-- **Cómo se suben:** con la página `juegos.html` (detrás de la misma clave, desde una computadora o un celular), o copiando los `.zip` a `ROMS_DIR`: la carpeta se vuelve a revisar sola cada pocos segundos.
-- **El archivo tiene que llamarse como en MAME:** `pacman.zip`, no `Pac Man.zip`. Algunos juegos necesitan además el zip del juego del que salen: `pacman.zip` pide `puckman.zip`. La página de administración avisa qué le falta a cada uno.
-- **Controles:** joystick, **A**, **B**, **MONEDA** y **START**. Los juegos que se manejan con paddle, volante, trackball o pistola se pueden subir, pero no aparecen en el iPad.
-- **Los récords** (nvram) y la configuración de MAME quedan en `DATA_DIR/arcade/`.
-- **Peso:** MAME emula el hardware completo, así que algunos juegos piden bastante CPU. Corre con prioridad baja (`nice`) para no molestar a los canales en vivo.
+Lo que queda, por si algún día hay un equipo en la misma red que el iPad (ahí el retraso bajaría a unos 100 ms):
+
+- `lib/arcade.js` y `lib/arcade.lua`, con sus tests: revisa los `.zip` de `ROMS_DIR` con MAME (`brew install mame`), los enciende bajo demanda y apaga el que nadie mira. Se prende con `ARCADE=1`; las rutas quedan en `/arcade/` (lista, administración, encender, imagen, controles).
+- La pantalla del iPad (botón JUEGOS, joystick táctil) y la página para subir juegos están en el historial: commit `cfcd989`.
+- Aprendido: en pixel art, PNG pesa unas 13 veces menos que JPEG (Pac-Man: 3 KB contra 41 KB por cuadro), y MAME entrega los píxeles sin girar y con el alfa en 0 (ffmpeg los gira y les saca el alfa).
 
 ### Variantes
 

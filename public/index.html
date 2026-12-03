@@ -35,18 +35,17 @@
   .btn.off .tri { display: none; }
   #channel { margin-top: 26px; font-size: 28px; color: #fff; }
   #status { margin-top: 12px; font-size: 20px; color: #aaa; }
-  /* Los cuatro botones en una fila (font-size 0 en la caja: sin huecos entre inline-blocks) */
-  #navs { width: 92%; margin: 40px auto 0; font-size: 0; }
+  /* Los tres botones en una fila (font-size 0 en la caja: sin huecos entre inline-blocks) */
+  #navs { width: 70%; margin: 40px auto 0; font-size: 0; }
   .nav {
-    display: inline-block; width: 24%; margin: 0 0.5%; padding: 26px 0;
-    -webkit-box-sizing: border-box; box-sizing: border-box; /* el borde dentro del 24 % */
-    font-size: 21px; font-weight: bold; color: #fff; text-decoration: none;
+    display: inline-block; width: 32%; margin: 0 0.66%; padding: 26px 0;
+    -webkit-box-sizing: border-box; box-sizing: border-box; /* el borde dentro del 32 % */
+    font-size: 24px; font-weight: bold; color: #fff; text-decoration: none;
     background: #23395f; border: 3px solid #36598f;
     -webkit-border-radius: 22px; border-radius: 22px;
   }
   #youtube { background: #6e1d1d; border-color: #9c2c2c; }
   #movies { background: #4a2a6b; border-color: #6e40a0; }
-  #games { background: #1d5a5e; border-color: #2c8a90; }
   #native { display: inline-block; margin-top: 40px; padding: 12px 20px; font-size: 18px; color: #6af; text-decoration: none; }
 
   .bar { height: 56px; line-height: 56px; padding: 0 12px; background: #1a1a1a; overflow: hidden; white-space: nowrap; }
@@ -57,7 +56,7 @@
   }
   .title { display: inline-block; margin-left: 18px; vertical-align: middle; font-size: 20px; color: #aaa; }
 
-  #menu, #yt, #mv, #gm, #guide { display: none; }
+  #menu, #yt, #mv, #guide { display: none; }
   #list a {
     display: block; height: 72px; line-height: 72px; padding: 0 24px;
     font-size: 24px; color: #eee; text-decoration: none; border-bottom: 1px solid #262626;
@@ -112,15 +111,15 @@
   }
   #ytq { width: 360px; }
   .note { padding: 40px 24px; font-size: 22px; color: #aaa; text-align: center; }
-  #pager, #ytPager, #mvPager, #gmPager { display: none; height: 82px; line-height: 82px; padding: 0 12px; text-align: center; font-size: 20px; color: #aaa; }
-  #pager a, #ytPager a, #mvPager a, #gmPager a {
+  #pager, #ytPager, #mvPager { display: none; height: 82px; line-height: 82px; padding: 0 12px; text-align: center; font-size: 20px; color: #aaa; }
+  #pager a, #ytPager a, #mvPager a {
     display: inline-block; padding: 0 24px; line-height: 54px; vertical-align: middle;
     font-size: 22px; color: #fff; text-decoration: none; background: #333;
     -webkit-border-radius: 10px; border-radius: 10px;
   }
-  #pager a.off, #ytPager a.off, #mvPager a.off, #gmPager a.off { visibility: hidden; }
-  #prev, #ytPrev, #mvPrev, #gmPrev { float: left; margin-top: 14px; }
-  #next, #ytNext, #mvNext, #gmNext { float: right; margin-top: 14px; }
+  #pager a.off, #ytPager a.off, #mvPager a.off { visibility: hidden; }
+  #prev, #ytPrev, #mvPrev { float: left; margin-top: 14px; }
+  #next, #ytNext, #mvNext { float: right; margin-top: 14px; }
 
   #ytCats { display: none; padding: 8px 12px 2px; background: #161616; border-bottom: 1px solid #262626; }
   #ytCats a {
@@ -140,46 +139,6 @@
   .media a.off { color: #777; }
   .media .go { color: #4cd964; }
 
-  /* Juegos: filas de texto (título y "año · fabricante") */
-  #gmList a { display: block; height: 84px; padding: 0 24px; color: #eee; text-decoration: none; border-bottom: 1px solid #262626; overflow: hidden; }
-  #gmList .t { display: block; margin-top: 14px; font-size: 24px; line-height: 30px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #gmList .m { display: block; margin-top: 6px; font-size: 17px; color: #888; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-  /* La partida: todo absoluto, las posiciones las calcula layoutArcade() */
-  #arcade { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
-  #arcadeScreen { position: absolute; display: block; background: #000; }
-  #arcadeMsg {
-    display: none; position: absolute; padding: 14px 18px; font-size: 24px; line-height: 30px;
-    text-align: center; color: #fff; background: rgba(0, 0, 0, 0.75);
-    -webkit-box-sizing: border-box; box-sizing: border-box;
-  }
-  #arcadeBack { position: absolute; padding: 0; text-align: center; }
-  #arcadePad {
-    display: none; position: absolute; background: #1c1c1c; border: 3px solid #4a4a4a;
-    -webkit-box-sizing: border-box; box-sizing: border-box;
-    -webkit-border-radius: 50%; border-radius: 50%;
-  }
-  #arcadePad .pd { position: absolute; width: 40px; height: 40px; line-height: 40px; text-align: center; font-style: normal; font-size: 24px; color: #666; }
-  #arcadePad .pd.on { color: #4cd964; }
-  #pu { top: 6px; left: 50%; margin-left: -20px; }
-  #pdn { bottom: 6px; left: 50%; margin-left: -20px; }
-  #pl { left: 6px; top: 50%; margin-top: -20px; }
-  #pr { right: 6px; top: 50%; margin-top: -20px; }
-  #arcadeKnob {
-    position: absolute; width: 70px; height: 70px; background: #555; border: 3px solid #777;
-    -webkit-box-sizing: border-box; box-sizing: border-box;
-    -webkit-border-radius: 50%; border-radius: 50%;
-  }
-  .k {
-    display: none; position: absolute; text-align: center; font-weight: bold; color: #fff;
-    background: #23395f; border: 3px solid #36598f;
-    -webkit-box-sizing: border-box; box-sizing: border-box;
-    -webkit-border-radius: 16px; border-radius: 16px;
-  }
-  .k.r { font-size: 34px; -webkit-border-radius: 50%; border-radius: 50%; }
-  .k.s { font-size: 17px; background: #3a3a3a; border-color: #5a5a5a; }
-  .k.on { background: #1f8a3b; border-color: #4cd964; }
-
   #player { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; }
   #video { display: block; width: 100%; background: #000; }
 </style>
@@ -190,7 +149,7 @@
   <a id="play" class="btn off" href="#"><span class="tri"></span><span id="label">Esperando señal</span></a>
   <div id="channel"></div>
   <div id="status">Conectando con el servidor…</div>
-  <div id="navs"><a id="channels" class="nav" href="#">CANALES</a><a id="youtube" class="nav" href="#">YOUTUBE</a><a id="movies" class="nav" href="#">PELÍCULAS</a><a id="games" class="nav" href="#">JUEGOS</a></div>
+  <div id="navs"><a id="channels" class="nav" href="#">CANALES</a><a id="youtube" class="nav" href="#">YOUTUBE</a><a id="movies" class="nav" href="#">PELÍCULAS</a></div>
   <a id="native" href="#">Abrir en el reproductor nativo de iOS</a>
 </div>
 
@@ -219,23 +178,6 @@
   <div id="mvPager"><a id="mvPrev" href="#">&lsaquo; Anterior</a><span id="mvPageInfo"></span><a id="mvNext" href="#">Siguiente &rsaquo;</a></div>
 </div>
 
-<div id="gm">
-  <div class="bar"><a id="gmBack" class="back" href="#">&lsaquo; Volver</a><span id="gmTitle" class="title">Juegos</span></div>
-  <div id="gmList"></div>
-  <div id="gmPager"><a id="gmPrev" href="#">&lsaquo; Anterior</a><span id="gmPageInfo"></span><a id="gmNext" href="#">Siguiente &rsaquo;</a></div>
-</div>
-
-<div id="arcade">
-  <img id="arcadeScreen" alt="">
-  <div id="arcadeMsg"></div>
-  <a id="arcadeBack" class="back" href="#">&lsaquo; Salir</a>
-  <div id="arcadePad"><i id="pu" class="pd">&#9650;</i><i id="pdn" class="pd">&#9660;</i><i id="pl" class="pd">&#9664;</i><i id="pr" class="pd">&#9654;</i><i id="arcadeKnob"></i></div>
-  <div class="k r" data-k="A">A</div>
-  <div class="k r" data-k="B">B</div>
-  <div class="k s" data-k="C">MONEDA</div>
-  <div class="k s" data-k="S">START</div>
-</div>
-
 <div id="guide">
   <div class="bar"><a id="gPlay" class="back" href="#">&#9654; Ver canal</a><a id="gBack" class="back" href="#">&lsaquo; Volver</a><span id="gTitle" class="title"></span></div>
   <div id="gList"></div>
@@ -262,15 +204,6 @@
   var YT_SEARCH_TIMEOUT_MS = 60000; // yt-dlp tarda unos segundos en buscar
   var MV_REFRESH_MS = 15000;        // con películas preparándose, la lista se actualiza sola
   var MV_SAVE_MS = 30000;           // cada cuánto se guarda por dónde va la película
-  var GM_ROW_HEIGHT = 85;
-  var AR_START_TIMEOUT_MS = 40000;  // MAME tarda unos segundos en dar la primera imagen
-  var AR_COL = 220;                 // columnas de controles con el iPad acostado
-  var AR_BOTTOM = 260;              // franja de controles con el iPad parado
-  var DEAD_ZONE = 0.25;             // del joystick, sobre la mitad de su tamaño
-  var SECTOR = 0.4142;              // tan(22,5°): ocho sectores de 45°
-  var KEY_ORDER = ['U', 'D', 'L', 'R', 'A', 'B', 'C', 'S'];
-  var ZERO_LINE = 'U=0 D=0 L=0 R=0 A=0 B=0 C=0 S=0';
-  var BLANK_GIF = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
   var playUrl = null;   // enlace vigente según el servidor
   var watchUrl = null;  // enlace que se está mirando (sobrevive a cortes del sondeo)
@@ -301,21 +234,6 @@
   var mvTimer = null;
   var movieId = null;   // la película que se está mirando (para guardar por dónde va)
   var lastSaved = 0;
-
-  // Juegos: [[id, título, año, fabricante, vertical, direcciones, botones], ...]
-  var gmItems = null;
-  var gmPage = 0;
-  var gmShown = '';        // qué filas están dibujadas (página:fin:páginas)
-  var game = null;         // la partida abierta: { id, vertical, ways, buttons, live }
-  var keys = { U: 0, D: 0, L: 0, R: 0, A: 0, B: 0, C: 0, S: 0 };
-  var lastSent = ZERO_LINE;
-  var inputCount = 0;      // n: sólo crece
-  var restartMark = 0;     // los 409 de pedidos con n <= esto ya se atendieron
-  var restarting = false;
-  var padTouch = null;     // identifier del dedo que está en el joystick
-  var lastStamp = 0;
-  // Identifica esta carga de la página (letras y números): el servidor separa los n de cada una.
-  var pageId = Math.random().toString(36).replace(/[^a-z0-9]/g, '').slice(0, 8) || 'ipad';
 
   // Menú: { active, play, groups: [{ name, channels: [[id, nombre, estado, idiomas], ...] }] }
   // idiomas: los del audio, separados por coma ('spa,eng'), 'und' sin etiqueta o '' sin datos.
@@ -1159,419 +1077,6 @@
     }
   }
 
-  // ---- Juegos: el servidor corre MAME y manda la pantalla como MJPEG; acá se listan los
-  // juegos y se mandan los toques (joystick y botones) como el estado completo de las teclas.
-
-  function gmNote(text) {
-    gmShown = '';
-    $('gmList').innerHTML = '<div class="note">' + escapeHtml(text) + '</div>';
-    show('gmPager', false);
-  }
-
-  function openGames() {
-    show('home', false);
-    show('gm', true);
-    gmPage = 0;
-    gmNote('Cargando juegos…');
-    get('arcade/list', function (status, body) {
-      var data = null;
-      if ($('gm').style.display !== 'block') return;
-      if (status === 200) {
-        try { data = JSON.parse(body); } catch (e) { data = null; }
-      }
-      if (!data || !data.items) return gmNote(status === 404 ? 'Los juegos están apagados en el servidor (ARCADE=0).' : 'No pude cargar los juegos. Volvé a intentar.');
-      gmItems = data.items;
-      renderGames();
-    });
-    return false;
-  }
-
-  function closeGames() {
-    show('gm', false);
-    show('home', true);
-    $('gmList').innerHTML = '';
-    return false;
-  }
-
-  function renderGames() {
-    var size = Math.max(3, Math.floor((window.innerHeight - BAR_HEIGHT - PAGER_HEIGHT) / GM_ROW_HEIGHT));
-    var count = gmItems.length;
-    var pages = Math.max(1, Math.ceil(count / size));
-    var html = '';
-    var i, item, info, shown;
-    setText('gmTitle', count === 1 ? '1 juego' : count + ' juegos');
-    if (!count) { gmShown = ''; return gmNote('Todavía no hay juegos. Se suben desde la administración del servidor (la página de Juegos) y aparecen acá.'); }
-    if (gmPage >= pages) gmPage = pages - 1;
-    // Al girar el iPad, si las mismas filas siguen en pantalla no se rehace la lista (no se pierde un toque en curso).
-    shown = gmPage + ':' + Math.min(count, (gmPage + 1) * size) + ':' + pages;
-    if (shown === gmShown) return;
-    gmShown = shown;
-    for (i = gmPage * size; i < Math.min(count, (gmPage + 1) * size); i++) {
-      item = gmItems[i];
-      info = [];
-      if (item[2]) info.push(item[2]);
-      if (item[3]) info.push(item[3]);
-      html += '<a href="#" data-key="' + i + '"><span class="t">' + escapeHtml(item[1]) + '</span>' +
-        '<span class="m">' + escapeHtml(info.join(' · ')) + '</span></a>';
-    }
-    $('gmList').innerHTML = html;
-    show('gmPager', pages > 1);
-    setText('gmPageInfo', (gmPage + 1) + ' / ' + pages);
-    $('gmPrev').className = gmPage > 0 ? '' : 'off';
-    $('gmNext').className = gmPage < pages - 1 ? '' : 'off';
-    window.scrollTo(0, 0);
-  }
-
-  $('gmList').onclick = function (event) {
-    var el = event.target;
-    var item;
-    if (el && el.nodeType === 3) el = el.parentNode;
-    while (el && el !== this && !el.getAttribute('data-key')) el = el.parentNode;
-    if (!el || el === this || !gmItems) return false;
-    item = gmItems[parseInt(el.getAttribute('data-key'), 10)];
-    return item ? openGame(item) : false;
-  };
-
-  $('gmPrev').onclick = function () {
-    if (gmPage > 0) { gmPage--; renderGames(); }
-    return false;
-  };
-  $('gmNext').onclick = function () {
-    gmPage++;
-    renderGames();
-    return false;
-  };
-
-  // ---- La partida
-
-  // Cada pedido de t= distinto: si no, Safari puede reusar la conexión vieja del stream.
-  function stamp() {
-    var t = now();
-    if (t <= lastStamp) t = lastStamp + 1;
-    lastStamp = t;
-    return t;
-  }
-
-  function setArcadeMsg(text) {
-    $('arcadeMsg').textContent = text || '';
-    $('arcadeMsg').style.display = text ? 'block' : 'none';
-  }
-
-  function place(el, x, y, w, h) {
-    var s = el.style;
-    s.left = Math.round(x) + 'px';
-    s.top = Math.round(y) + 'px';
-    s.width = Math.round(w) + 'px';
-    s.height = Math.round(h) + 'px';
-    s.lineHeight = Math.round(h - 6) + 'px'; // el borde de 3 px no cuenta para centrar el texto
-  }
-
-  function keyEl(k) {
-    var els = $('arcade').getElementsByTagName('div');
-    var i;
-    for (i = 0; i < els.length; i++) if (els[i].getAttribute('data-k') === k) return els[i];
-    return null;
-  }
-
-  function setOn(el, on) {
-    el.className = el.className.replace(/ on/g, '') + (on ? ' on' : '');
-  }
-
-  // Posiciones calculadas en JS (iOS 5 no tiene flexbox). Acostado: columnas de 220 px a los lados
-  // y el juego en el medio. Parado: el juego arriba y abajo los controles.
-  function layoutArcade() {
-    var W = window.innerWidth;
-    var H = window.innerHeight;
-    var wide = W > H;
-    var vertical = game ? game.vertical : false;
-    var buttons = game ? game.buttons : 0;
-    var padSize = 200;
-    var availW, availH, w, h, x, y, y0, midL, midR, backW;
-    var box = $('arcade').style;
-    var padOn = game && game.ways > 0;
-    var bigS = 100;
-
-    box.width = W + 'px';
-    box.height = H + 'px';
-
-    if (wide) {
-      availW = W - 2 * AR_COL;
-      availH = H;
-    } else {
-      availW = W;
-      availH = H - AR_BOTTOM - 4;
-    }
-    // Lo más grande que entre con su proporción: 3:4 si es vertical, 4:3 si no.
-    if (vertical) {
-      h = Math.min(availH, availW * 4 / 3);
-      w = h * 3 / 4;
-    } else {
-      w = Math.min(availW, availH * 4 / 3);
-      h = w * 3 / 4;
-    }
-    w = Math.floor(w);
-    h = Math.floor(h);
-    if (wide) {
-      x = AR_COL + (availW - w) / 2;
-      y = (H - h) / 2;
-    } else {
-      x = (W - w) / 2;
-      y = 4 + (availH - h) / 2;
-    }
-    place($('arcadeScreen'), x, y, w, h);
-    $('arcadeScreen').style.lineHeight = '0';
-    $('arcadeMsg').style.left = Math.round(x) + 'px';
-    $('arcadeMsg').style.top = Math.round(y + h / 2 - 40) + 'px';
-    $('arcadeMsg').style.width = Math.round(w) + 'px';
-
-    if (wide) {
-      place($('arcadeBack'), 10, 10, AR_COL - 20, 56);
-      place($('arcadePad'), 10, Math.max(76, H - padSize - 20), padSize, padSize);
-      place(keyEl('C'), W - AR_COL + 10, 10, 96, 80);
-      place(keyEl('S'), W - AR_COL + 114, 10, 96, 80);
-      place(keyEl('B'), W - AR_COL + 10, H - 230, bigS, bigS);
-      place(keyEl('A'), W - AR_COL + 110, H - 120, bigS, bigS);
-    } else {
-      y0 = H - AR_BOTTOM;
-      midL = 16 + padSize + 16;
-      midR = W - 16 - 212 - 16;
-      backW = Math.max(100, Math.min(160, midR - midL));
-      place($('arcadeBack'), midL + (midR - midL - backW) / 2, y0 + 20, backW, 56);
-      place($('arcadePad'), 16, y0 + 30, padSize, padSize);
-      place(keyEl('C'), W - 16 - 212, y0 + 20, 100, 80);
-      place(keyEl('S'), W - 16 - 100, y0 + 20, 100, 80);
-      place(keyEl('B'), W - 16 - 212, y0 + 140, bigS, bigS);
-      place(keyEl('A'), W - 16 - 100, y0 + 140, bigS, bigS);
-    }
-    // Sólo los botones que usa el juego; MONEDA y START siempre.
-    keyEl('A').style.display = buttons >= 1 ? 'block' : 'none';
-    keyEl('B').style.display = buttons >= 2 ? 'block' : 'none';
-    keyEl('C').style.display = 'block';
-    keyEl('S').style.display = 'block';
-    $('arcadePad').style.display = padOn ? 'block' : 'none';
-    $('arcadeBack').style.lineHeight = '56px';
-    // Con 2 direcciones, arriba y abajo no existen: no se dibujan.
-    $('pu').style.display = $('pdn').style.display = game && game.ways === 2 ? 'none' : 'block';
-    moveKnob(0, 0);
-  }
-
-  function moveKnob(nx, ny) {
-    var inner = $('arcadePad').offsetWidth - 6;
-    var reach = inner / 2 - 35;
-    var len = Math.sqrt(nx * nx + ny * ny);
-    var knob = $('arcadeKnob').style;
-    if (len > 1) { nx /= len; ny /= len; }
-    knob.left = Math.round(inner / 2 - 35 + nx * reach) + 'px';
-    knob.top = Math.round(inner / 2 - 35 + ny * reach) + 'px';
-  }
-
-  function paintPad() {
-    var on = ' on';
-    $('pu').className = 'pd' + (keys.U ? on : '');
-    $('pdn').className = 'pd' + (keys.D ? on : '');
-    $('pl').className = 'pd' + (keys.L ? on : '');
-    $('pr').className = 'pd' + (keys.R ? on : '');
-  }
-
-  // Estado completo y número de orden: los XHR pueden llegar desordenados y el servidor
-  // descarta lo viejo. Sólo se manda cuando algo cambió y sin esperar la respuesta.
-  function keysLine() {
-    var parts = [];
-    var i;
-    for (i = 0; i < KEY_ORDER.length; i++) parts.push(KEY_ORDER[i] + '=' + keys[KEY_ORDER[i]]);
-    return parts.join(' ');
-  }
-
-  function sendKeys() {
-    var current = game;
-    var line = keysLine();
-    var n;
-    if (!current || !current.live || line === lastSent) return;
-    lastSent = line;
-    n = ++inputCount;
-    request('POST', 'arcade/' + encodeURIComponent(current.id) + '/input', 'c=' + pageId + ' n=' + n + ' ' + line, XHR_TIMEOUT_MS, function (status) {
-      // 409: el servidor ya no tiene el juego prendido. Lo que se mandó antes de reencender no cuenta.
-      if (status === 409 && n > restartMark) restartGame(current);
-    });
-  }
-
-  function setKey(k, value) {
-    var el;
-    if (keys[k] === value) return;
-    keys[k] = value;
-    el = keyEl(k);
-    if (el) setOn(el, value === 1);
-  }
-
-  function releaseAll() {
-    var i;
-    padTouch = null;
-    for (i = 0; i < KEY_ORDER.length; i++) setKey(KEY_ORDER[i], 0);
-    paintPad();
-    moveKnob(0, 0);
-    lastSent = ZERO_LINE;
-  }
-
-  // El dedo, relativo al centro del joystick y normalizado por su mitad (-1..1), con zona muerta.
-  function updatePad(touch) {
-    var r = $('arcadePad').getBoundingClientRect();
-    var nx = (touch.clientX - (r.left + r.width / 2)) / (r.width / 2);
-    var ny = (touch.clientY - (r.top + r.height / 2)) / (r.height / 2);
-    var ax = Math.abs(nx);
-    var ay = Math.abs(ny);
-    var u = 0, d = 0, l = 0, rt = 0;
-    var ways = game ? game.ways : 0;
-    if (Math.sqrt(nx * nx + ny * ny) >= DEAD_ZONE) {
-      if (ways === 2) {
-        // Sólo izquierda y derecha: arriba o abajo "puro" no manda nada.
-        if (nx <= -DEAD_ZONE) l = 1;
-        else if (nx >= DEAD_ZONE) rt = 1;
-      } else if (ways === 4) {
-        // Sólo el eje dominante.
-        if (ax > ay) { if (nx < 0) l = 1; else rt = 1; }
-        else if (ny < 0) u = 1;
-        else d = 1;
-      } else if (ways === 8) {
-        // Ocho sectores de 45°: en las diagonales van dos teclas.
-        if (ax >= SECTOR * ay) { if (nx < 0) l = 1; else rt = 1; }
-        if (ay >= SECTOR * ax) { if (ny < 0) u = 1; else d = 1; }
-      }
-    }
-    setKey('U', u);
-    setKey('D', d);
-    setKey('L', l);
-    setKey('R', rt);
-    paintPad();
-    moveKnob(nx, ny);
-    sendKeys();
-  }
-
-  function findTouch(list, id) {
-    var i;
-    for (i = 0; i < list.length; i++) if (list[i].identifier === id) return list[i];
-    return null;
-  }
-
-  function releasePad() {
-    padTouch = null;
-    setKey('U', 0);
-    setKey('D', 0);
-    setKey('L', 0);
-    setKey('R', 0);
-    paintPad();
-    moveKnob(0, 0);
-    sendKeys();
-  }
-
-  // Se sigue al dedo que empezó en el joystick por su identifier: con otro dedo se aprieta A.
-  function bindPad() {
-    var pad = $('arcadePad');
-    pad.addEventListener('touchstart', function (e) {
-      e.preventDefault();
-      if (padTouch === null && game) {
-        padTouch = e.changedTouches[0].identifier;
-        updatePad(e.changedTouches[0]);
-      }
-    }, false);
-    pad.addEventListener('touchmove', function (e) {
-      var t;
-      e.preventDefault();
-      t = padTouch === null ? null : findTouch(e.changedTouches, padTouch);
-      if (t) updatePad(t);
-    }, false);
-    function end(e) {
-      e.preventDefault();
-      if (padTouch !== null && findTouch(e.changedTouches, padTouch)) releasePad();
-    }
-    pad.addEventListener('touchend', end, false);
-    pad.addEventListener('touchcancel', end, false);
-  }
-
-  function press(k, value) {
-    if (!game) return;
-    setKey(k, value);
-    sendKeys();
-  }
-
-  function bindKey(el) {
-    var k = el.getAttribute('data-k');
-    el.addEventListener('touchstart', function (e) { e.preventDefault(); press(k, 1); }, false);
-    function up(e) {
-      e.preventDefault();
-      if (!e.targetTouches || !e.targetTouches.length) press(k, 0);
-    }
-    el.addEventListener('touchend', up, false);
-    el.addEventListener('touchcancel', up, false);
-    // Para probar en la compu.
-    el.addEventListener('mousedown', function (e) { e.preventDefault(); press(k, 1); }, false);
-    el.addEventListener('mouseup', function () { press(k, 0); }, false);
-    el.addEventListener('mouseout', function () { press(k, 0); }, false);
-  }
-
-  function startGame(again) {
-    var current = game;
-    current.live = false;
-    setArcadeMsg(again ? 'El juego se había apagado; lo vuelvo a encender…' : 'Encendiendo el juego…');
-    request('POST', 'arcade/' + encodeURIComponent(current.id) + '/start', '', AR_START_TIMEOUT_MS, function (status, body) {
-      var data = null;
-      if (game !== current) {
-        // Salió mientras prendía: el servidor lo prendió igual, se apaga.
-        if (status === 200 && !game) request('POST', 'arcade/stop', '', XHR_TIMEOUT_MS, function () {});
-        return;
-      }
-      restarting = false;
-      try { data = JSON.parse(body); } catch (e) { data = null; }
-      if (status !== 200) {
-        if (status === 404) return setArcadeMsg('Ese juego no está en el servidor.');
-        if (status === 0) return setArcadeMsg('No pude conectar con el servidor.');
-        return setArcadeMsg(data && data.error ? data.error : 'No pude encender el juego (error ' + status + ').');
-      }
-      if (data && data.vertical !== undefined && !!data.vertical !== current.vertical) {
-        current.vertical = !!data.vertical;
-        layoutArcade();
-      }
-      $('arcadeScreen').src = 'arcade/' + encodeURIComponent(current.id) + '/stream.mjpg?t=' + stamp();
-      setArcadeMsg('');
-      current.live = true;
-      sendKeys(); // si hay algo apretado mientras prendía
-    });
-  }
-
-  // Una sola vez aunque lleguen varios 409 seguidos.
-  function restartGame(current) {
-    if (game !== current || restarting) return;
-    restarting = true;
-    restartMark = inputCount;
-    lastSent = ZERO_LINE;
-    startGame(true);
-  }
-
-  function openGame(item) {
-    game = { id: item[0], vertical: !!item[4], ways: item[5], buttons: item[6], live: false };
-    restarting = false;
-    releaseAll();
-    show('gm', false);
-    show('arcade', true);
-    $('arcadeScreen').src = BLANK_GIF;
-    layoutArcade();
-    window.scrollTo(0, 0);
-    startGame(false);
-    return false;
-  }
-
-  function closeArcade() {
-    game = null;
-    restarting = false;
-    releaseAll();
-    // En iOS 5 ocultar la imagen no corta la conexión del stream: hay que cambiarle el src.
-    $('arcadeScreen').src = BLANK_GIF;
-    setArcadeMsg('');
-    request('POST', 'arcade/stop', '', XHR_TIMEOUT_MS, function () {});
-    show('arcade', false);
-    show('gm', true);
-    return false;
-  }
-
   // ---- Reproductor: <video> nativo. Usa el mismo decodificador por hardware que
   // QuickTime, pero nos deja reintentar solos si el stream se corta.
 
@@ -1701,9 +1206,6 @@
   $('ytBack').onclick = closeYouTube;
   $('movies').onclick = openMovies;
   $('mvBack').onclick = closeMovies;
-  $('games').onclick = openGames;
-  $('gmBack').onclick = closeGames;
-  $('arcadeBack').onclick = closeArcade;
   $('menuBack').onclick = closeMenu;
   $('back').onclick = closePlayer;
   $('native').onclick = function () { return playUrl !== null; };
@@ -1712,19 +1214,8 @@
     if (catalog && $('menu').style.display === 'block') renderMenu();
     if (ytView && $('yt').style.display === 'block') renderYouTube();
     if (mvItems && $('mv').style.display === 'block') renderMovies();
-    if (gmItems && $('gm').style.display === 'block') renderGames();
-    if (game && $('arcade').style.display === 'block') layoutArcade();
   };
   window.onorientationchange = window.onresize;
-
-  bindPad();
-  (function () {
-    var els = $('arcade').getElementsByTagName('div');
-    var i;
-    for (i = 0; i < els.length; i++) if (els[i].getAttribute('data-k')) bindKey(els[i]);
-  })();
-  // Nada de scroll ni zoom con el dedo sobre la partida.
-  $('arcade').addEventListener('touchmove', function (e) { e.preventDefault(); }, false);
 
   poll();
 })();
