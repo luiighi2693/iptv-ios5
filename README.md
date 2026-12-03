@@ -210,7 +210,7 @@ Un `.srt` subido para una película que ya estaba lista hace que se convierta de
 
 ### Juegos
 
-El botón **JUEGOS** lista los juegos de arcade de `ROMS_DIR` y los juega en el iPad. MAME corre en el servidor, sin ventana ni sonido, y la pantalla llega al iPad como video (MJPEG dentro de un `<img>`, que el Safari de iOS 5 sabe mostrar). Los toques vuelven por POST y se los pasan al juego. Hay **un juego a la vez**: pedir otro apaga el anterior, y si nadie mira se apaga solo al minuto (`ARCADE_IDLE_MS`).
+El botón **JUEGOS** lista los juegos de arcade de `ROMS_DIR` y los juega en el iPad. MAME corre en el servidor, sin ventana ni sonido, y la pantalla llega al iPad como una sucesión de imágenes PNG dentro de un `<img>` (multipart/x-mixed-replace). PNG y no JPEG: en pixel art pesa unas 13 veces menos, y en la conexión del iPad cada byte de más es retraso. Los toques vuelven por POST y se los pasan al juego. Hay **un juego a la vez**: pedir otro apaga el anterior, y si nadie mira se apaga solo al minuto (`ARCADE_IDLE_MS`).
 
 - **Requisito:** `brew install mame` en el servidor (y `ffmpeg`, que ya se usa para el resto). Con otra ruta, `MAME_PATH`.
 - **Cómo se suben:** con la página `juegos.html` (detrás de la misma clave, desde una computadora o un celular), o copiando los `.zip` a `ROMS_DIR`: la carpeta se vuelve a revisar sola cada pocos segundos.

@@ -19,7 +19,7 @@ const GAMES = {
   pacman: { title: 'Pac-Man (Midway)', year: '1980', maker: 'Namco (Midway license)', rotate: 90, w: 288, h: 224, romof: 'puckman', control: '<control type="joy" player="1" ways="4"/>' },
   puckman: { title: 'PuckMan (Japan set 1)', year: '1980', maker: 'Namco', rotate: 90, w: 288, h: 224, control: '<control type="joy" player="1" ways="4"/>' },
   galaga: { title: 'Galaga (Namco rev. B)', year: '1981', maker: 'Namco', rotate: 90, w: 288, h: 224, control: '<control type="joy" player="1" buttons="1" ways="2"/>' },
-  pong: { title: 'Pong (Rev E)', year: '1972', maker: 'Atari', rotate: 0, w: 320, h: 240, control: '<control type="paddle" player="1" minimum="0" maximum="255"/>' },
+  pong: { title: 'Pong (Rev E)', year: '1972', maker: 'Atari', rotate: 0, w: 1552, h: 240, control: '<control type="paddle" player="1" minimum="0" maximum="255"/>' },
   sf2: { title: 'Street Fighter II: The World Warrior (World 910522)', year: '1991', maker: 'Capcom', rotate: 0, w: 384, h: 224, control: '<control type="joy" player="1" buttons="6" ways="8"/>' },
   roto: { title: 'Juego Roto &amp; Cía', year: '1999', maker: 'Nadie', rotate: 0, w: 320, h: 240, control: '<control type="joy" player="1" buttons="1" ways="8"/>' },
   namco51: { device: true, title: 'Namco 51xx' },

@@ -1,6 +1,6 @@
 'use strict';
 // Contrato de lib/arcade.js, la sección de juegos: la lista del iPad, la administración (subir y
-// borrar), y la partida: MAME bajo demanda → ffmpeg → MJPEG, los controles por POST y el apagado
+// borrar), y la partida: MAME bajo demanda → ffmpeg → PNG en multipart, los controles por POST y el apagado
 // cuando nadie mira. MAME es falso (test/fixtures/fake-mame.js); ffmpeg es el de verdad.
 
 const test = require('node:test');
@@ -71,7 +71,7 @@ const starts = (lines) =>
     return { name, pid: Number(pid), args: JSON.parse(rest.join(' ')) };
   });
 
-// Lee `count` cuadros JPEG de un stream MJPEG y corta la conexión.
+// Lee `count` cuadros PNG de un stream multipart y corta la conexión.
 function readFrames(url, count) {
   return new Promise((resolve, reject) => {
     const req = http.get(url, (res) => {
@@ -88,14 +88,9 @@ function readFrames(url, count) {
       }, 15000);
       res.on('data', (chunk) => {
         if (raw.length < 4096) raw = Buffer.concat([raw, chunk]);
-        rest = Buffer.concat([rest, chunk]);
-        for (;;) {
-          const start = rest.indexOf(Buffer.from([0xff, 0xd8]));
-          const end = rest.indexOf(Buffer.from([0xff, 0xd9]), start + 2);
-          if (start < 0 || end < 0) break;
-          frames.push(rest.subarray(start, end + 2));
-          rest = rest.subarray(end + 2);
-        }
+        let found;
+        [found, rest] = takePngs(Buffer.concat([rest, chunk]));
+        frames.push(...found);
         if (frames.length >= count) {
           clearTimeout(timer);
           req.destroy();
@@ -108,23 +103,35 @@ function readFrames(url, count) {
   });
 }
 
-function jpegSize(jpg) {
-  for (let i = 2; i < jpg.length - 9; ) {
-    if (jpg[i] !== 0xff) {
-      i++;
-      continue;
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+// Separa los PNG completos (recorriendo sus chunks hasta IEND) de lo que todavía no terminó de llegar.
+function takePngs(buf) {
+  const found = [];
+  for (;;) {
+    const start = buf.indexOf(PNG_SIGNATURE);
+    if (start < 0) return [found, Buffer.alloc(0)];
+    let i = start + 8;
+    let end = -1;
+    while (i + 8 <= buf.length) {
+      const type = buf.toString('latin1', i + 4, i + 8);
+      i += 12 + buf.readUInt32BE(i);
+      if (type === 'IEND') {
+        end = i;
+        break;
+      }
     }
-    const marker = jpg[i + 1];
-    if (marker >= 0xc0 && marker <= 0xc2) return { width: jpg.readUInt16BE(i + 7), height: jpg.readUInt16BE(i + 5) };
-    i += 2 + jpg.readUInt16BE(i + 2);
+    if (end < 0 || end > buf.length) return [found, buf.subarray(start)];
+    found.push(buf.subarray(start, end));
+    buf = buf.subarray(end);
   }
-  return null;
 }
 
-// Color en puntos relativos ([0..1, 0..1]) de un JPEG, decodificado con ffmpeg.
-function colorsAt(jpg, points) {
-  const { width, height } = jpegSize(jpg);
-  const raw = spawnSync(FFMPEG, ['-v', 'error', '-f', 'mjpeg', '-i', 'pipe:0', '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1'], { input: jpg }).stdout;
+const pngSize = (png) => ({ width: png.readUInt32BE(16), height: png.readUInt32BE(20) });
+
+// Color en puntos relativos ([0..1, 0..1]) de un PNG, decodificado con ffmpeg.
+function colorsAt(png, points) {
+  const { width, height } = pngSize(png);
+  const raw = spawnSync(FFMPEG, ['-v', 'error', '-f', 'png_pipe', '-i', 'pipe:0', '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1'], { input: png }).stdout;
   return points.map(([fx, fy]) => {
     const o = (Math.floor(height * fy) * width + Math.floor(width * fx)) * 3;
     const [r, g, b] = raw.subarray(o, o + 3);
@@ -239,10 +246,11 @@ test('partida: encender bajo demanda, imagen girada y escalada, controles, cambi
   assert.equal((await post(`${base}/pacman/input`, 'C=1')).status, 409);
   for (const id of ['nada', 'namco51', 'NADA', 'x.y']) assert.equal((await post(`${base}/${id}/start`)).status, 404, id);
 
-  // Pac-Man: pantalla vertical (rotate=90). Responde cuando ya hay imagen.
+  // Pac-Man: pantalla vertical (rotate=90), 288x224 sin girar. Sale en su tamaño nativo, girada: el
+  // iPad la agranda; escalar en el servidor sólo agrega bytes. Responde cuando ya hay imagen.
   let res = await post(`${base}/pacman/start`);
   assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { id: 'pacman', vertical: true, width: 384, height: 512 });
+  assert.deepEqual(await res.json(), { id: 'pacman', vertical: true, width: 224, height: 288 });
   const [pacman] = starts(mameLog());
   assert.equal(pacman.name, 'pacman');
   assert.equal(pacman.args[0], 'pacman', 'el juego va primero');
@@ -257,8 +265,8 @@ test('partida: encender bajo demanda, imagen girada y escalada, controles, cambi
 
   const stream = await readFrames(`${base}/pacman/stream.mjpg`, 3);
   assert.match(stream.type, /^multipart\/x-mixed-replace;\s*boundary=/);
-  assert.match(stream.head, /content-type: image\/jpeg/i);
-  assert.deepEqual(jpegSize(stream.frames[2]), { width: 384, height: 512 });
+  assert.match(stream.head, /content-type: image\/png/i);
+  assert.deepEqual(pngSize(stream.frames[2]), { width: 224, height: 288 });
   // Girada 90° a la derecha: la mitad izquierda (roja) del juego queda arriba.
   assert.deepEqual(colorsAt(stream.frames[2], [[0.5, 0.2], [0.5, 0.8]]), ['rojo', 'azul']);
 
@@ -299,12 +307,13 @@ test('partida: encender bajo demanda, imagen girada y escalada, controles, cambi
   assert.equal((await post(`${base}/pacman/input`, 'C=1')).status, 409);
   assert.equal((await readFrames(`${base}/pacman/stream.mjpg`, 1)).status, 409);
 
-  // Pong: horizontal (rotate=0), y se puede encender aunque el iPad no lo liste (paddle).
+  // Pong: horizontal (rotate=0), y se puede encender aunque el iPad no lo liste (paddle). Sus 1552x240
+  // están lejos de 4:3 (píxeles muy angostos): ahí sí se escala, a 4:3 con su alto.
   res = await post(`${base}/pong/start`);
   assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { id: 'pong', vertical: false, width: 512, height: 384 });
+  assert.deepEqual(await res.json(), { id: 'pong', vertical: false, width: 320, height: 240 });
   const pong = await readFrames(`${base}/pong/stream.mjpg`, 2);
-  assert.deepEqual(jpegSize(pong.frames[1]), { width: 512, height: 384 });
+  assert.deepEqual(pngSize(pong.frames[1]), { width: 320, height: 240 });
   assert.deepEqual(colorsAt(pong.frames[1], [[0.2, 0.5], [0.8, 0.5]]), ['rojo', 'azul']);
 
   // Salir apaga todo.
