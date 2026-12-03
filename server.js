@@ -24,6 +24,7 @@ const { audioIndex, languageSummary, normalizeLang } = require('./lib/audio-lang
 const { createLangDetector, createHearing } = require('./lib/langid');
 const { createYouTube } = require('./lib/youtube');
 const { createMovies } = require('./lib/movies');
+const { createArcade } = require('./lib/arcade');
 const { readConfig, startRefresher } = require('./scraper');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -34,6 +35,8 @@ const CHANNELS = process.env.SCRAPER !== '0';
 const YOUTUBE = process.env.YOUTUBE !== '0';
 const LANGID = process.env.LANGID !== '0';
 const MOVIES_DIR = process.env.MOVIES === '0' ? null : process.env.MOVIES_DIR || path.join(__dirname, 'peliculas');
+const ARCADE = process.env.ARCADE !== '0';
+const ROMS_DIR = process.env.ROMS_DIR || path.join(__dirname, 'juegos');
 const TARGET_URL = process.env.TARGET_URL || '';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const CLIP_FILE = path.join(DATA_DIR, 'clip.json');
@@ -519,6 +522,19 @@ const movies = MOVIES_DIR
   : null;
 if (movies) app.use('/movies', movies.router);
 
+const arcade = ARCADE
+  ? createArcade({
+      dir: ROMS_DIR,
+      dataDir: DATA_DIR,
+      mamePath: process.env.MAME_PATH || 'mame',
+      ffmpegPath: process.env.FFMPEG_PATH || 'ffmpeg',
+      fps: Number(process.env.ARCADE_FPS) || 30,
+      idleMs: Number(process.env.ARCADE_IDLE_MS) || 60000,
+      log,
+    })
+  : null;
+if (arcade) app.use('/arcade', arcade.router);
+
 if (transcoder) {
   app.get('/tv/:file', async (req, res) => {
     const { file } = req.params;
@@ -553,6 +569,15 @@ app.listen(PORT, HOST, () => {
     log(`[películas] carpeta: ${MOVIES_DIR}`);
     movies.start();
   }
+  if (arcade) {
+    log(`[juegos] carpeta: ${ROMS_DIR}`);
+    try {
+      fs.mkdirSync(ROMS_DIR, { recursive: true });
+    } catch (err) {
+      log(`[juegos] no pude crear ${ROMS_DIR}: ${err.message}`);
+    }
+    arcade.start();
+  }
 
   if (!catalog) return log('Capturador apagado (SCRAPER=0): mandá enlaces a POST /api/clip');
   const unknown = PROVIDERS.filter((p) => p !== 'pluto' && !M3U_URLS.includes(p));
@@ -581,8 +606,10 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
     if (epgTimer) clearInterval(epgTimer);
     if (activeGrabber) activeGrabber.kill('SIGKILL');
     if (movies) movies.stop();
+    const arcadeStopping = arcade ? arcade.stop() : null;
     if (refresher) await refresher.stop();
     await transcoding;
+    await arcadeStopping;
     process.exit(0);
   });
 }

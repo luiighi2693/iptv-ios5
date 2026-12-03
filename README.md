@@ -24,7 +24,8 @@ El proxy además elige la variante que el iPad 1 puede decodificar (H.264 Main �
 
 - Node.js **22 o más nuevo** en la PC.
 - La PC y el iPad en la **misma red Wi-Fi**.
-- `ffmpeg` sólo si usás `TRANSCODE=1` (`brew install ffmpeg` · `winget install ffmpeg` · `sudo apt install ffmpeg`).
+- `ffmpeg` sólo si usás `TRANSCODE=1`, las películas o los juegos (`brew install ffmpeg` · `winget install ffmpeg` · `sudo apt install ffmpeg`).
+- `mame` sólo para los juegos (`brew install mame`).
 
 ## Instalación y ejecución
 
@@ -77,6 +78,13 @@ YT_LANG=es                               # idioma de títulos, búsqueda y audio
 MOVIES=1                                 # 0 = sin el botón de películas
 MOVIES_DIR=./peliculas                   # carpeta con los videos (se aceptan subcarpetas)
 MOVIES_HEIGHT=480
+
+# Juegos (ver "Juegos")
+ARCADE=1                                 # 0 = sin el botón de juegos
+ROMS_DIR=./juegos                        # carpeta con los .zip de MAME
+MAME_PATH=mame                           # binario de MAME
+ARCADE_FPS=30                            # cuadros por segundo que se mandan al iPad
+ARCADE_IDLE_MS=60000                     # sin nadie mirando, el juego se apaga a los 60 s
 
 # Seguridad (ver "Clave de acceso")
 ACCESS_KEY=                              # clave de la URL; vacía = la generada en el primer arranque, "off" = sin clave
@@ -199,6 +207,17 @@ El botón **PELÍCULAS** lista los videos de `MOVIES_DIR` con portada, duración
 - **Descartar** una subida que quedó por la mitad.
 
 Un `.srt` subido para una película que ya estaba lista hace que se convierta de nuevo con los subtítulos grabados. Solo se aceptan videos y `.srt` con nombres simples (sin carpetas ni ocultos), y siempre quedan 5 GB libres en el disco. Las subidas a medias quedan en `MOVIES_DIR/.uploads/`. La página está detrás de la misma clave que la del iPad.
+
+### Juegos
+
+El botón **JUEGOS** lista los juegos de arcade de `ROMS_DIR` y los juega en el iPad. MAME corre en el servidor, sin ventana ni sonido, y la pantalla llega al iPad como video (MJPEG dentro de un `<img>`, que el Safari de iOS 5 sabe mostrar). Los toques vuelven por POST y se los pasan al juego. Hay **un juego a la vez**: pedir otro apaga el anterior, y si nadie mira se apaga solo al minuto (`ARCADE_IDLE_MS`).
+
+- **Requisito:** `brew install mame` en el servidor (y `ffmpeg`, que ya se usa para el resto). Con otra ruta, `MAME_PATH`.
+- **Cómo se suben:** con la página `juegos.html` (detrás de la misma clave, desde una computadora o un celular), o copiando los `.zip` a `ROMS_DIR`: la carpeta se vuelve a revisar sola cada pocos segundos.
+- **El archivo tiene que llamarse como en MAME:** `pacman.zip`, no `Pac Man.zip`. Algunos juegos necesitan además el zip del juego del que salen: `pacman.zip` pide `puckman.zip`. La página de administración avisa qué le falta a cada uno.
+- **Controles:** joystick, **A**, **B**, **MONEDA** y **START**. Los juegos que se manejan con paddle, volante, trackball o pistola se pueden subir, pero no aparecen en el iPad.
+- **Los récords** (nvram) y la configuración de MAME quedan en `DATA_DIR/arcade/`.
+- **Peso:** MAME emula el hardware completo, así que algunos juegos piden bastante CPU. Corre con prioridad baja (`nice`) para no molestar a los canales en vivo.
 
 ### Variantes
 
