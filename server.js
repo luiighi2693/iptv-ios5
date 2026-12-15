@@ -585,7 +585,7 @@ app.use(
   })
 );
 
-app.listen(PORT, HOST, () => {
+const server = app.listen(PORT, HOST, () => {
   const mode = !TRANSCODE ? 'proxy' : TRANSCODE_REMOTE ? `transcodificación en ${TRANSCODE_REMOTE}` : 'transcodificación';
   log(`Puente escuchando en ${HOST}:${PORT} (modo ${mode})`);
   for (const ip of lanAddresses()) log(`  → En el iPad abrí: http://${ip}:${PORT}${BASE}/`);
@@ -615,6 +615,12 @@ app.listen(PORT, HOST, () => {
   if (hearing) hearing.start();
   epgTimer = setInterval(refreshEpg, EPG_REFRESH_MS);
 });
+
+// 65 s y no los 5 de Node: con TRANSCODE_REMOTE, el ffmpeg del worker sube por una conexión que
+// queda quieta mientras espera la próxima ráfaga de la fuente (segmentos de 6 s o más). Si el
+// servidor la cierra, la próxima subida muere con "Broken pipe" y ffmpeg se reinicia.
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000;
 
 function lanAddresses() {
   return Object.values(os.networkInterfaces())

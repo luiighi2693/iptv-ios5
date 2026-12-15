@@ -40,6 +40,8 @@ test('ffmpegArgs con upload: la salida HLS va por HTTP PUT a <upload>/…, sin t
   const args = ffmpegArgs({ input: 'http://127.0.0.1:13000/clave/live/media.m3u8', outDir: '/tmp/x', upload });
   const after = (flag) => args[args.indexOf(flag) + 1];
   assert.equal(after('-method'), 'PUT');
+  // Con -http_persistent: sin él, el muxer HLS nunca termina el PUT de un segmento (sólo llegan las
+  // playlists; probado con ffmpeg 9). El servidor tiene que tolerar la conexión quieta (server.js).
   assert.equal(after('-http_persistent'), '1');
   assert.equal(after('-hls_segment_filename'), `${upload}/seg_%d.ts`);
   assert.equal(args[args.length - 1], `${upload}/index.m3u8`);
@@ -51,6 +53,59 @@ test('ffmpegArgs con upload: la salida HLS va por HTTP PUT a <upload>/…, sin t
   assert.equal(local[local.length - 1], path.join('/tmp/x', 'index.m3u8'));
   assert.ok(!local.includes('-method'));
   assert.match(local[local.indexOf('-hls_flags') + 1], /temp_file/);
+});
+
+test('una playlist subida no se publica hasta que llegaron los segmentos que nombra (con tope)', { timeout: 60000 }, async (t) => {
+  // ffmpeg sube el segmento y la playlist por conexiones distintas sin esperar la respuesta del
+  // primero: si la playlist se publica antes, el iPad pide un segmento que todavía no está (404).
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'transcoder-orden-'));
+  const sshLog = path.join(dir, 'ssh.jsonl');
+  process.env.FAKE_SSH_LOG = sshLog;
+  let transcoder = null;
+  const server = http.createServer((req, res) => {
+    const m = req.url.match(/^\/tv-in\/([^/]+)\/([^/]+)$/);
+    if (m) return transcoder.receive(req, res, m[1], m[2]);
+    res.writeHead(404).end();
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const outDir = path.join(dir, 'out');
+  // Un "ffmpeg" remoto que no hace nada: las subidas las hace el test.
+  transcoder = createTranscoder({
+    input: 'http://127.0.0.1:1/live/media.m3u8',
+    outDir,
+    log: () => {},
+    remote: { host: 'worker-falso', forward: '127.0.0.1:13999:127.0.0.1:3000', uploadUrl: `${base}/tv-in`, command: "sh -c 'sleep 60' ffmpeg", sshPath: FAKE_SSH },
+  });
+  t.after(async () => {
+    await transcoder.stop();
+    server.closeAllConnections();
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  transcoder.touch();
+  const run = await until(() => {
+    const text = fs.existsSync(sshLog) ? fs.readFileSync(sshLog, 'utf8') : '';
+    return (text.match(/\/tv-in\/(\w+)\//) || [])[1];
+  }, 10000, 'que arranque la corrida');
+  const put = (file, body) => fetch(`${base}/tv-in/${run}/${file}`, { method: 'PUT', body });
+  const index = path.join(outDir, 'index.m3u8');
+  const playlist = '#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4.0,\nseg_1.ts\n#EXTINF:4.0,\nseg_2.ts\n';
+
+  assert.equal((await put('seg_1.ts', 'G'.repeat(188))).status, 201);
+  const pending = put('index.m3u8', playlist); // seg_2 todavía no llegó
+  await new Promise((r) => setTimeout(r, 400));
+  assert.ok(!fs.existsSync(index), 'publicó una playlist que nombra un segmento que no está');
+  assert.equal((await put('seg_2.ts', 'G'.repeat(188))).status, 201);
+  assert.equal((await pending).status, 201);
+  assert.equal(fs.readFileSync(index, 'utf8'), playlist);
+
+  // Si un segmento no llega nunca, la playlist se publica igual en unos segundos: el canal no se traba.
+  const started = Date.now();
+  const late = playlist + '#EXTINF:4.0,\nseg_3.ts\n';
+  assert.equal((await put('index.m3u8', late)).status, 201);
+  assert.ok(Date.now() - started < 8000, 'tardó demasiado en rendirse');
+  assert.equal(fs.readFileSync(index, 'utf8'), late);
 });
 
 test('ffmpeg en el worker por ssh: lee por el túnel, sube por PUT, sólo la corrida vigente, y se apaga con stop()', { timeout: 120000 }, async (t) => {
