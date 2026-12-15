@@ -67,6 +67,9 @@ TRANSCODE=0                              # 1 = ffmpeg → H.264 Baseline + AAC
 TRANSCODE_HEIGHT=480
 TRANSCODE_KBPS=1200
 FFMPEG_PATH=ffmpeg
+TRANSCODE_REMOTE=                        # host ssh donde correr ffmpeg (vacío = local)
+TRANSCODE_REMOTE_PORT=13000              # puerto del túnel inverso (-R) en el worker
+TRANSCODE_REMOTE_FFMPEG=ffmpeg           # comando en el worker (o un "docker run …")
 
 # YouTube (ver "YouTube")
 YOUTUBE=1                                # 0 = sin el botón de YouTube
@@ -217,6 +220,22 @@ Lo que queda, por si algún día hay un equipo en la misma red que el iPad (ahí
 - `lib/arcade.js` y `lib/arcade.lua`, con sus tests: revisa los `.zip` de `ROMS_DIR` con MAME (`brew install mame`), los enciende bajo demanda y apaga el que nadie mira. Se prende con `ARCADE=1`; las rutas quedan en `/arcade/` (lista, administración, encender, imagen, controles).
 - La pantalla del iPad (botón JUEGOS, joystick táctil) y la página para subir juegos están en el historial: commit `cfcd989`.
 - Aprendido: en pixel art, PNG pesa unas 13 veces menos que JPEG (Pac-Man: 3 KB contra 41 KB por cuadro), y MAME entrega los píxeles sin girar y con el alfa en 0 (ffmpeg los gira y les saca el alfa).
+
+### Transcodificar en otra máquina
+
+Si `TRANSCODE=1` satura la máquina donde corre el puente, podés mandar `ffmpeg` a otro equipo ("worker") por `ssh` sin que el iPad note ningún cambio:
+
+```ini
+TRANSCODE=1
+TRANSCODE_REMOTE=mi-worker               # host o alias de ~/.ssh/config
+TRANSCODE_REMOTE_PORT=13000              # opcional (por defecto, 13000)
+TRANSCODE_REMOTE_FFMPEG=ffmpeg           # opcional (por defecto, ffmpeg)
+```
+
+- **Cómo funciona.** El puente abre una sesión `ssh` con un túnel inverso (`-R 127.0.0.1:13000:127.0.0.1:3000`). El `ffmpeg` del worker lee el canal del proxy de este puente a través del túnel (así los tokens y headers siguen saliendo de acá) y sube la playlist y los segmentos por HTTP `PUT` a `/tv-in/`, que sólo se acepta desde `localhost`.
+- **Requisitos.** Acceso `ssh` sin contraseña al host (por clave, sin preguntas interactivas) y `ffmpeg` con `libx264` en el worker. También se puede usar una imagen de Docker sin instalar nada más: `TRANSCODE_REMOTE_FFMPEG="docker run --rm --network host <imagen>"`.
+- **Sin respaldo local.** Si el worker no responde o se cae la conexión, no se lanza `ffmpeg` en esta máquina a propósito (la idea es no saturarla); el puente reintenta contra el worker como ante cualquier caída.
+- **Ancho de banda.** El tráfico del canal va y vuelve: la fuente original sube desde el puente al worker, y de vuelta llegan ~1,3 Mbit/s ya recodificados.
 
 ### Variantes
 
