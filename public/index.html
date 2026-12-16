@@ -78,13 +78,13 @@
   .b.checking { background: #ffcc00; -webkit-animation: blink 0.7s infinite alternate; }
   @-webkit-keyframes blink { from { opacity: 1; } to { opacity: 0.2; } }
   /* Idiomas del audio (ES, ES·EN…); en ámbar si no hay pista en español */
-  #list .lg {
-    float: right; margin: 21px 0 0 12px; padding: 0 8px; line-height: 28px;
+  .lg {
     font-size: 15px; font-weight: bold; color: #8ab4e8; border: 1px solid #3d5778;
     -webkit-border-radius: 6px; border-radius: 6px;
   }
-  #list .lg.warn { color: #ffb340; border-color: #8a5a14; }
-  #list .lg.heard { border-style: dashed; } /* detectado de oído, no declarado por el stream */
+  .lg.warn { color: #ffb340; border-color: #8a5a14; }
+  .lg.heard { border-style: dashed; } /* detectado de oído, no declarado por el stream */
+  #list .lg { float: right; margin: 21px 0 0 12px; padding: 0 8px; line-height: 28px; }
 
   /* Guía de un canal: lo que está al aire, destacado y con cuánto falta, y lo que sigue */
   #gPlay { float: right; margin-top: 8px; background: #1f8a3b; }
@@ -140,6 +140,28 @@
   .media .go { color: #4cd964; }
 
   #player { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; }
+  #player #back { float: left; margin: 8px 18px 0 0; }
+  #player #msg { display: block; margin: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* Flechas de cambio rápido en vivo: a la derecha sin tapar Volver, cortando nombres largos */
+  #zap { display: none; float: right; margin: 8px 0 0 12px; font-size: 0; }
+  #chPrev, #chNext {
+    display: inline-block; height: 40px; line-height: 40px; min-width: 88px; max-width: 240px;
+    padding: 0 14px; margin-left: 8px;
+    -webkit-box-sizing: border-box; box-sizing: border-box;
+    font-size: 18px; color: #fff; text-decoration: none; text-align: center; background: #333;
+    -webkit-border-radius: 10px; border-radius: 10px;
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  }
+  #chPrev { margin-left: 0; }
+  #zap .cn {
+    display: inline-block; max-width: 135px; line-height: 40px; vertical-align: top;
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  }
+  #zap .lg { display: inline-block; padding: 0 6px; line-height: 22px; vertical-align: middle; margin-top: -2px; font-size: 13px; }
+  @media (min-width: 900px) {
+    #chPrev, #chNext { max-width: 300px; }
+    #zap .cn { max-width: 195px; }
+  }
   #video { display: block; width: 100%; background: #000; }
 </style>
 </head>
@@ -184,7 +206,7 @@
 </div>
 
 <div id="player">
-  <div class="bar"><a id="back" class="back" href="#">&lsaquo; Volver</a><span id="msg" class="title"></span></div>
+  <div class="bar"><span id="zap"><a id="chPrev" href="#"></a><a id="chNext" href="#"></a></span><a id="back" class="back" href="#">&lsaquo; Volver</a><span id="msg" class="title"></span></div>
   <video id="video" controls x-webkit-airplay="allow"></video>
 </div>
 
@@ -243,6 +265,9 @@
   var page = 0;
   var query = '';       // búsqueda activa ('' = navegando categorías)
   var results = null;   // canales que coinciden con la búsqueda
+  var zapList = null;   // lista que recorren las flechas del reproductor
+  var prevCh = null;
+  var nextCh = null;
   var folded = {};      // id → nombre en minúsculas y sin acentos
   var searchTimer = null;
   var STATUS_RANK = { ok: 0, pending: 1, checking: 1, dead: 2 };
@@ -500,15 +525,28 @@
     window.scrollTo(0, 0);
   }
 
-  // Al entrar a una categoría, saltar a la página donde está el canal que se está mirando.
-  function pageOfActive(group) {
-    for (var i = 0; i < group.channels.length; i++) {
-      if (group.channels[i][0] === catalog.active) return Math.floor(i / pageSize());
+  // Saltar a la página donde está el canal que se está mirando.
+  function pageOfActive(list) {
+    for (var i = 0; i < list.length; i++) {
+      if (list[i][0] === catalog.active) return Math.floor(i / pageSize());
     }
     return 0;
   }
 
-  function choose(channel) {
+  // Primera categoría que contiene el canal activo (para las flechas al abrir desde el inicio).
+  function activeGroupChannels() {
+    var i, j, channels;
+    if (!catalog || !catalog.active) return null;
+    for (i = 0; i < catalog.groups.length; i++) {
+      channels = catalog.groups[i].channels;
+      for (j = 0; j < channels.length; j++) {
+        if (channels[j][0] === catalog.active) return channels;
+      }
+    }
+    return null;
+  }
+
+  function choose(channel, fromPlayer) {
     var xhr = new XMLHttpRequest();
     var ok = false;
     try {
@@ -521,11 +559,15 @@
     } catch (e) {
       ok = false;
     }
-    if (!ok) return note('No pude cambiar a ' + channel[1] + '. Volvé a intentar.');
+    if (!ok) {
+      if (fromPlayer) setMsg('No pude cambiar a ' + channel[1]);
+      else note('No pude cambiar a ' + channel[1] + '. Volvé a intentar.');
+      return false;
+    }
     catalog.active = channel[0];
     setChannel(channel[1]);
-    show('menu', false);
-    openPlayer(catalog.play);
+    if (!fromPlayer) zapList = query ? results : catalog.groups[groupIndex].channels;
+    return openPlayer(catalog.play || watchUrl, { from: fromPlayer ? returnTo : 'menu' });
   }
 
   // Un canal puede estar en varias categorías, y cada una tiene su propia fila.
@@ -553,6 +595,7 @@
       if (!catalog) return;
       setStatus(id, answer || previous);
       if ($('menu').style.display === 'block') renderMenu();
+      if (watching && !vod) renderArrows();
     });
   }
 
@@ -571,7 +614,7 @@
     key = parseInt(el.getAttribute('data-key'), 10);
     if (!query && groupIndex < 0) {
       groupIndex = key;
-      page = pageOfActive(catalog.groups[key]);
+      page = pageOfActive(catalog.groups[key].channels);
       renderMenu();
       return false;
     }
@@ -1097,13 +1140,54 @@
     if (p && p.then) p.then(null, function () {});
   }
 
+  function arrowHtml(channel, isNext) {
+    var badge = langBadge(channel[3]);
+    var name = '<span class="cn">' + escapeHtml(channel[1]) + '</span>';
+    if (isNext) return name + (badge ? ' ' + badge : '') + ' &rsaquo;';
+    return '&lsaquo; ' + name + (badge ? ' ' + badge : '');
+  }
+
+  // Vecinos vivos del canal actual en la lista que se viene recorriendo (dando la vuelta).
+  function renderArrows() {
+    var n, idx = -1, step, c;
+    prevCh = null;
+    nextCh = null;
+    if (!vod && catalog && zapList) {
+      n = zapList.length;
+      for (step = 0; step < n; step++) {
+        if (zapList[step][0] === catalog.active) { idx = step; break; }
+      }
+      if (idx >= 0) {
+        for (step = 1; step < n; step++) {
+          c = zapList[(idx - step + n) % n];
+          if (c[2] !== 'dead' && c[0] !== catalog.active) { prevCh = c; break; }
+        }
+        for (step = 1; step < n; step++) {
+          c = zapList[(idx + step) % n];
+          if (c[2] !== 'dead' && c[0] !== catalog.active) { nextCh = c; break; }
+        }
+      }
+    }
+    if (!prevCh || !nextCh) {
+      $('chPrev').innerHTML = '';
+      $('chNext').innerHTML = '';
+      show('zap', false);
+      return;
+    }
+    $('chPrev').innerHTML = arrowHtml(prevCh, false);
+    $('chNext').innerHTML = arrowHtml(nextCh, true);
+    show('zap', true);
+  }
+
   // options: { title, vod, from, movie, position }. Sin options, el canal en vivo.
   function openPlayer(url, options) {
     if (!url) return false;
     options = options || {};
+    clearTimeout(retryTimer);
     watchUrl = url;
     watching = true;
     vod = Boolean(options.vod);
+    if (vod) zapList = null;
     watchTitle = options.title || channelName;
     returnTo = options.from || 'home';
     movieId = options.movie || null;
@@ -1118,6 +1202,7 @@
     show('yt', false);
     show('mv', false);
     show('player', true);
+    renderArrows();
     layout();
     setMsg((vod ? 'Preparando ' : 'Cargando ') + (watchTitle || '…'));
     load(bust(watchUrl, 'r')); // play() dentro del toque: iOS exige un gesto del usuario
@@ -1129,12 +1214,20 @@
     if (movieId && !resumeAt) savePosition(v.currentTime);
     watching = false;
     movieId = null;
+    zapList = null;
+    prevCh = null;
+    nextCh = null;
     clearTimeout(retryTimer);
     v.pause();
     v.removeAttribute('src');
     v.load(); // suelta el decodificador y la RAM: con 256 MB importa
     show('player', false);
     show(returnTo, true);
+    if (returnTo === 'menu' && catalog) {
+      if (query && results) page = pageOfActive(results);
+      else if (groupIndex >= 0 && catalog.groups[groupIndex]) page = pageOfActive(catalog.groups[groupIndex].channels);
+      renderMenu();
+    }
     if (returnTo === 'yt' && ytView) renderYouTube();
     if (returnTo === 'mv') loadMovies(); // vuelve con "Seguir desde…" al día
     return false;
@@ -1200,7 +1293,18 @@
     else retry('La transmisión se cortó');
   }, false);
 
-  $('play').onclick = function () { return openPlayer(playUrl); };
+  $('play').onclick = function () {
+    zapList = activeGroupChannels();
+    return openPlayer(playUrl);
+  };
+  $('chPrev').onclick = function () {
+    if (prevCh) choose(prevCh, true);
+    return false;
+  };
+  $('chNext').onclick = function () {
+    if (nextCh) choose(nextCh, true);
+    return false;
+  };
   $('channels').onclick = openMenu;
   $('youtube').onclick = openYouTube;
   $('ytBack').onclick = closeYouTube;
