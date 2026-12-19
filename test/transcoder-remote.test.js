@@ -75,7 +75,7 @@ test('una playlist subida no se publica hasta que llegaron los segmentos que nom
     input: 'http://127.0.0.1:1/live/media.m3u8',
     outDir,
     log: () => {},
-    remote: { host: 'worker-falso', forward: '127.0.0.1:13999:127.0.0.1:3000', uploadUrl: `${base}/tv-in`, command: "sh -c 'sleep 60' ffmpeg", sshPath: FAKE_SSH },
+    remote: { hosts: ['worker-falso'], forward: '127.0.0.1:13999:127.0.0.1:3000', uploadUrl: `${base}/tv-in`, input: 'http://127.0.0.1:1/live/media.m3u8', command: "sh -c 'sleep 60' ffmpeg", sshPath: FAKE_SSH },
   });
   t.after(async () => {
     await transcoder.stop();
@@ -147,7 +147,7 @@ test('ffmpeg en el worker por ssh: lee por el túnel, sube por PUT, sólo la cor
     height: 240,
     videoKbps: 300,
     log: () => {},
-    remote: { host: 'worker-falso', forward: '127.0.0.1:13999:127.0.0.1:3000', uploadUrl: `${base}/tv-in`, command: FFMPEG, sshPath: FAKE_SSH },
+    remote: { hosts: ['worker-falso'], forward: '127.0.0.1:13999:127.0.0.1:3000', uploadUrl: `${base}/tv-in`, input: `${base}/live/media.m3u8`, command: FFMPEG, sshPath: FAKE_SSH },
   });
   t.after(async () => {
     await transcoder.stop();
@@ -160,7 +160,8 @@ test('ffmpeg en el worker por ssh: lee por el túnel, sube por PUT, sólo la cor
   assert.equal(await transcoder.waitReady(60000), true, 'la playlist subida por PUT nunca estuvo lista');
 
   // ssh: el worker, el túnel, sin preguntas (BatchMode) y sin seguir si el túnel no se pudo abrir.
-  const calls = fs.readFileSync(sshLog, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  // Las llamadas que terminan en "true" son las pruebas de si el worker responde; ésta es la corrida.
+  const calls = fs.readFileSync(sshLog, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((c) => c.args[c.args.length - 1] !== 'true');
   const { args, pid } = calls[calls.length - 1];
   assert.ok(args.includes('worker-falso'), args.join(' '));
   assert.equal(args[args.indexOf('-R') + 1], '127.0.0.1:13999:127.0.0.1:3000');
