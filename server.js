@@ -31,7 +31,10 @@ const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
 const CLIP_SECRET = process.env.CLIP_SECRET || '';
 const TRANSCODE = process.env.TRANSCODE === '1';
-const TRANSCODE_REMOTE = (process.env.TRANSCODE_REMOTE || '').trim();
+const TRANSCODE_REMOTE = (process.env.TRANSCODE_REMOTE || '')
+  .split(',')
+  .map((h) => h.trim())
+  .filter(Boolean);
 const TRANSCODE_REMOTE_PORT = Number(process.env.TRANSCODE_REMOTE_PORT) || 13000;
 const TRANSCODE_REMOTE_FFMPEG = (process.env.TRANSCODE_REMOTE_FFMPEG || '').trim() || 'ffmpeg';
 const CHANNELS = process.env.SCRAPER !== '0';
@@ -181,23 +184,24 @@ function initialChannel() {
 
 // ---- Servicios
 
-const transcoderPort = TRANSCODE_REMOTE ? TRANSCODE_REMOTE_PORT : PORT;
 const transcoder = TRANSCODE
   ? createTranscoder({
       // Primero sólo la playlist de la variante: en casi todos los canales trae el audio muxeado,
       // y con dos playlists ffmpeg se desincroniza en los cortes y pierde la ventana en vivo
       // (25 s). La master, con la pista de audio aparte, sólo si la variante viene sin audio.
-      input: `http://127.0.0.1:${transcoderPort}${BASE}/live/media.m3u8`,
-      audioInput: `http://127.0.0.1:${transcoderPort}${BASE}/live/index.m3u8`,
+      input: `http://127.0.0.1:${PORT}${BASE}/live/media.m3u8`,
+      audioInput: `http://127.0.0.1:${PORT}${BASE}/live/index.m3u8`,
       outDir: path.join(os.tmpdir(), 'iptv-ipad-hls'),
       height: Number(process.env.TRANSCODE_HEIGHT) || 480,
       videoKbps: Number(process.env.TRANSCODE_KBPS) || 1200,
       ffmpegPath: process.env.FFMPEG_PATH || 'ffmpeg',
-      remote: TRANSCODE_REMOTE
+      remote: TRANSCODE_REMOTE.length
         ? {
-            host: TRANSCODE_REMOTE,
+            hosts: TRANSCODE_REMOTE,
             forward: `127.0.0.1:${TRANSCODE_REMOTE_PORT}:127.0.0.1:${PORT}`,
             uploadUrl: `http://127.0.0.1:${TRANSCODE_REMOTE_PORT}${BASE}/tv-in`,
+            input: `http://127.0.0.1:${TRANSCODE_REMOTE_PORT}${BASE}/live/media.m3u8`,
+            audioInput: `http://127.0.0.1:${TRANSCODE_REMOTE_PORT}${BASE}/live/index.m3u8`,
             command: TRANSCODE_REMOTE_FFMPEG,
           }
         : null,
@@ -549,7 +553,7 @@ const arcade = ARCADE
 if (arcade) app.use('/arcade', arcade.router);
 
 if (transcoder) {
-  if (TRANSCODE_REMOTE) {
+  if (TRANSCODE_REMOTE.length) {
     // El worker sube la salida HLS por el túnel -R: sólo entra desde loopback.
     app.all('/tv-in/:run/:file', (req, res) => {
       const ip = req.socket.remoteAddress || '';
@@ -586,7 +590,11 @@ app.use(
 );
 
 const server = app.listen(PORT, HOST, () => {
-  const mode = !TRANSCODE ? 'proxy' : TRANSCODE_REMOTE ? `transcodificación en ${TRANSCODE_REMOTE}` : 'transcodificación';
+  const mode = !TRANSCODE
+    ? 'proxy'
+    : TRANSCODE_REMOTE.length
+      ? `transcodificación en ${TRANSCODE_REMOTE.join(', ')}; respaldo: este servidor`
+      : 'transcodificación';
   log(`Puente escuchando en ${HOST}:${PORT} (modo ${mode})`);
   for (const ip of lanAddresses()) log(`  → En el iPad abrí: http://${ip}:${PORT}${BASE}/`);
   if (!BASE) log('AVISO: ACCESS_KEY=off: cualquiera que llegue a este puerto ve y maneja todo.');

@@ -67,7 +67,7 @@ TRANSCODE=0                              # 1 = ffmpeg → H.264 Baseline + AAC
 TRANSCODE_HEIGHT=480
 TRANSCODE_KBPS=1200
 FFMPEG_PATH=ffmpeg
-TRANSCODE_REMOTE=                        # host ssh donde correr ffmpeg (vacío = local)
+TRANSCODE_REMOTE=                        # hosts ssh donde correr ffmpeg, en orden y separados por coma (vacío = local)
 TRANSCODE_REMOTE_PORT=13000              # puerto del túnel inverso (-R) en el worker
 TRANSCODE_REMOTE_FFMPEG=ffmpeg           # comando en el worker (o un "docker run …")
 
@@ -223,18 +223,18 @@ Lo que queda, por si algún día hay un equipo en la misma red que el iPad (ahí
 
 ### Transcodificar en otra máquina
 
-Si `TRANSCODE=1` satura la máquina donde corre el puente, podés mandar `ffmpeg` a otro equipo ("worker") por `ssh` sin que el iPad note ningún cambio:
+Si `TRANSCODE=1` satura la máquina donde corre el puente, podés mandar `ffmpeg` a uno o más equipos ("workers") por `ssh` sin que el iPad note ningún cambio:
 
 ```ini
 TRANSCODE=1
-TRANSCODE_REMOTE=mi-worker               # host o alias de ~/.ssh/config
+TRANSCODE_REMOTE=worker1,worker2         # hosts o alias de ~/.ssh/config, en orden de preferencia
 TRANSCODE_REMOTE_PORT=13000              # opcional (por defecto, 13000)
 TRANSCODE_REMOTE_FFMPEG=ffmpeg           # opcional (por defecto, ffmpeg)
 ```
 
-- **Cómo funciona.** El puente abre una sesión `ssh` con un túnel inverso (`-R 127.0.0.1:13000:127.0.0.1:3000`). El `ffmpeg` del worker lee el canal del proxy de este puente a través del túnel (así los tokens y headers siguen saliendo de acá) y sube la playlist y los segmentos por HTTP `PUT` a `/tv-in/`, que sólo se acepta desde `localhost`.
-- **Requisitos.** Acceso `ssh` sin contraseña al host (por clave, sin preguntas interactivas) y `ffmpeg` con `libx264` en el worker. También se puede usar una imagen de Docker sin instalar nada más: `TRANSCODE_REMOTE_FFMPEG="docker run --rm --network host <imagen>"`.
-- **Sin respaldo local.** Si el worker no responde o se cae la conexión, no se lanza `ffmpeg` en esta máquina a propósito (la idea es no saturarla); el puente reintenta contra el worker como ante cualquier caída.
+- **Cómo funciona.** El puente abre una sesión `ssh` con un túnel inverso (`-R 127.0.0.1:13000:127.0.0.1:3000`) al primer worker de la lista que responde. El `ffmpeg` del worker lee el canal del proxy de este puente a través del túnel (así los tokens y headers siguen saliendo de acá) y sube la playlist y los segmentos por HTTP `PUT` a `/tv-in/`, que sólo se acepta desde `localhost`.
+- **Lista en orden y respaldo local.** El puente prueba cada worker por `ssh` cada 30 s. Al arrancar usa el primero que responde; si se cae a mitad de la sesión, pasa al siguiente. Si ninguno responde, transcodifica en este servidor como respaldo para que el video siga, y en cuanto un worker vuelve a responder en dos pruebas seguidas, pasa la transcodificación otra vez allá con un reinicio corto.
+- **Requisitos.** Acceso `ssh` sin contraseña a cada worker (por clave, sin preguntas interactivas) y su propio `ffmpeg` con `libx264` en cada uno — o la misma imagen de Docker con `TRANSCODE_REMOTE_FFMPEG="docker run --rm --network host <imagen>"`. En este servidor también hace falta `ffmpeg` para el respaldo local.
 - **Ancho de banda.** El tráfico del canal va y vuelve: la fuente original sube desde el puente al worker, y de vuelta llegan ~1,3 Mbit/s ya recodificados.
 
 ### Variantes
