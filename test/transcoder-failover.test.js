@@ -1,7 +1,7 @@
 'use strict';
-// Respaldo del transcodificador remoto: con una lista de workers (TRANSCODE_REMOTE=vzla,otro) se
-// usa el primero que responde; si ninguno responde, se transcodifica en este servidor, y cuando un
-// worker vuelve la transcodificación pasa otra vez allá. ssh es falso (corre todo acá; un host
+// Varios workers para el transcodificador remoto (TRANSCODE_REMOTE=vzla,otro): se usa el primero
+// que responde. Si ninguno responde NO se transcodifica en este servidor (lo satura): se espera, y
+// cuando un worker vuelve, arranca allá. ssh es falso (corre todo acá; un host
 // "caído" se simula con FAKE_SSH_DOWN) y ffmpeg es el de verdad, contra un canal en vivo simulado.
 
 const test = require('node:test');
@@ -97,22 +97,22 @@ async function harness(t, { hosts, down = [] }) {
   };
 }
 
-test('ningún worker responde: transcodifica acá (respaldo), y vuelve al worker cuando aparece', { timeout: 150000 }, async (t) => {
+test('ningún worker responde: no transcodifica en este servidor, y arranca en el worker cuando vuelve', { timeout: 150000 }, async (t) => {
   const h = await harness(t, { hosts: ['worker-a'], down: ['worker-a'] });
   h.transcoder.touch();
-  assert.equal(await h.transcoder.waitReady(60000), true, 'el respaldo nunca estuvo listo');
-  assert.ok(h.localFfmpeg(), 'el respaldo es un ffmpeg en este servidor');
+  assert.equal(await h.transcoder.waitReady(5000), false, 'sin worker no hay imagen');
+  assert.ok(!h.localFfmpeg(), 'nunca un ffmpeg en este servidor');
   assert.equal(h.runs().length, 0, 'no corrió nada en el worker caído');
-  assert.equal(h.puts().length, 0);
-  assert.ok(h.logs.some((l) => /respaldo/i.test(l) && /worker-a/.test(l)), h.logs.join('\n'));
+  const waiting = h.logs.filter((l) => /ningún worker responde/.test(l) && /worker-a/.test(l));
+  assert.equal(waiting.length, 1, 'el aviso va una vez, no en cada pedido: ' + h.logs.join(' | '));
 
-  // Vuelve el worker: la transcodificación pasa allá y el ffmpeg de acá se apaga.
+  // Vuelve el worker con alguien mirando: arranca allá sin esperar otro pedido.
+  h.transcoder.touch();
   h.setDown([]);
   await until(() => h.runs().length > 0, 20000, 'una corrida en el worker');
-  await until(() => h.puts().some((r) => /\/index\.m3u8$/.test(r)), 40000, 'una playlist subida desde el worker');
-  await until(() => !h.localFfmpeg(), 10000, 'que se apague el ffmpeg de este servidor');
-  assert.ok(h.logs.some((l) => /worker-a/.test(l) && /volvi/i.test(l)), h.logs.join('\n'));
-  assert.equal(await h.transcoder.waitReady(30000), true);
+  assert.equal(await h.transcoder.waitReady(40000), true);
+  assert.ok(h.puts().some((r) => /\/index\.m3u8$/.test(r)), 'la playlist llega subida desde el worker');
+  assert.ok(!h.localFfmpeg());
 });
 
 test('con varios workers usa el primero que responde, en el orden de la lista', { timeout: 120000 }, async (t) => {
@@ -125,23 +125,24 @@ test('con varios workers usa el primero que responde, en el orden de la lista', 
   assert.ok(h.puts().some((r) => /\/index\.m3u8$/.test(r)));
 });
 
-test('si el worker se cae a mitad de la sesión, sigue en este servidor sin quedar en un bucle', { timeout: 150000 }, async (t) => {
+test('si el worker se cae a mitad de la sesión, no pasa a este servidor ni queda en un bucle, y sigue cuando vuelve', { timeout: 150000 }, async (t) => {
   const h = await harness(t, { hosts: ['worker-a'] });
   h.transcoder.touch();
   assert.equal(await h.transcoder.waitReady(60000), true);
   assert.equal(h.runs().length, 1);
-  assert.ok(!h.localFfmpeg());
 
   h.setDown(['worker-a']);
-  await until(() => h.localFfmpeg(), 20000, 'que el respaldo arranque en este servidor');
-  const index = path.join(h.outDir, 'index.m3u8');
-  const before = fs.statSync(index).mtimeMs;
-  await until(() => fs.statSync(index).mtimeMs > before, 30000, 'una playlist nueva escrita por el respaldo');
-  assert.equal(await h.transcoder.waitReady(30000), true);
-
-  // Mientras el worker sigue caído no se le lanzan más corridas (sólo las pruebas, que fallan).
+  await until(() => h.logs.some((l) => /ningún worker responde/.test(l)), 20000, 'el aviso de que no hay worker');
+  // Mientras sigue caído: ni ffmpeg acá ni corridas nuevas allá (sólo las pruebas, que fallan).
   const runs = h.runs().length;
-  await sleep(4000);
+  for (let i = 0; i < 8; i++) {
+    h.transcoder.touch();
+    assert.ok(!h.localFfmpeg(), 'nunca un ffmpeg en este servidor');
+    await sleep(500);
+  }
   assert.equal(h.runs().length, runs);
-  assert.ok(h.localFfmpeg());
+
+  h.setDown([]);
+  await until(() => h.runs().length > runs, 20000, 'otra corrida en el worker al volver');
+  assert.ok(!h.localFfmpeg());
 });

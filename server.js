@@ -593,7 +593,7 @@ const server = app.listen(PORT, HOST, () => {
   const mode = !TRANSCODE
     ? 'proxy'
     : TRANSCODE_REMOTE.length
-      ? `transcodificación en ${TRANSCODE_REMOTE.join(', ')}; respaldo: este servidor`
+      ? `transcodificación en ${TRANSCODE_REMOTE.join(', ')}, sin respaldo local`
       : 'transcodificación';
   log(`Puente escuchando en ${HOST}:${PORT} (modo ${mode})`);
   for (const ip of lanAddresses()) log(`  → En el iPad abrí: http://${ip}:${PORT}${BASE}/`);
