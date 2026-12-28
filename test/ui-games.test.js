@@ -63,7 +63,13 @@ async function openPage(browser, { old = false } = {}) {
     if (!r.url().startsWith('https://cdn.emulatorjs.org/')) return r.continue();
     cdn.push(r.url());
     if (r.url() === EJS_DATA + 'loader.js') {
-      return r.respond({ status: 200, contentType: 'application/javascript', body: 'window.__ejs = { player: EJS_player, core: EJS_core, url: EJS_gameUrl, data: EJS_pathtodata };' });
+      return r.respond({ status: 200, contentType: 'application/javascript', body: 'window.__ejs = { player: EJS_player, core: EJS_core, url: EJS_gameUrl, data: EJS_pathtodata, autoStart: window.EJS_startOnLoaded === true };' +
+        // Como el EmulatorJS real: le pisa el atributo style al contenedor del juego.
+        ' document.querySelector(EJS_player).setAttribute("style", "--ejs-primary-color: 26,175,255;");' +
+        // Y arranca el juego tocado con el dedo: anota qué opciones le cambia la página.
+        // Como el real: changeSettingOption sólo actualiza el menú; el que muestra el control es menuOptionChanged.
+        ' window.EJS_emulator = { touch: true, changed: [], changeSettingOption: function (k, v) { this.changed.push("menu:" + k + "=" + v); }, menuOptionChanged: function (k, v) { this.changed.push(k + "=" + v); } };' +
+        ' if (typeof EJS_onGameStart === "function") EJS_onGameStart();' });
     }
     r.abort();
   });
@@ -98,6 +104,12 @@ test('dispositivo moderno: botón JUEGOS, lista y el emulador corriendo en el di
     assert.equal(ejs.core, 'arcade');
     assert.equal(ejs.player, '#game');
     assert.equal(ejs.data, EJS_DATA);
+    // Sin arranque automático: EmulatorJS sólo muestra el control virtual si el "Start Game" se tocó
+    // con el dedo (así detecta la pantalla táctil). Arrancando solo, el control quedaba oculto.
+    assert.equal(ejs.autoStart, false);
+    // Arrancado con el dedo: el control virtual se prende aunque EmulatorJS no crea que es un celular
+    // (un iPad moderno se presenta como Mac y quedaba sin control).
+    await page.waitForFunction(() => window.EJS_emulator.changed.includes('virtual-gamepad=enabled'), { timeout: 3000 }); // menuOptionChanged lo prende
     assert.match(ejs.url, /(^|\/)arcade\/rom\/galaga\.zip$/);
     assert.ok(cdn.includes(EJS_DATA + 'loader.js'));
     assert.ok(await visible(page, '#game'));

@@ -17,8 +17,9 @@
   #list a { display: block; padding: 16px 24px; color: #eee; text-decoration: none; border-bottom: 1px solid #262626; }
   #list .t { display: block; font-size: 24px; }
   #list .m { display: block; margin-top: 6px; font-size: 17px; color: #888; }
-  #stage { display: none; }
-  #game { margin: 0 auto; }
+  #stage { display: none; margin: 0 auto; }
+  /* EmulatorJS le pisa el atributo style a #game: el tamaño va en #stage y #game lo llena */
+  #game { width: 100%; height: 100%; }
 </style>
 </head>
 <body>
@@ -69,8 +70,8 @@
       w = Math.min(width, height * 4 / 3);
       h = w * 3 / 4;
     }
-    $('game').style.width = Math.floor(w) + 'px';
-    $('game').style.height = Math.floor(h) + 'px';
+    $('stage').style.width = Math.floor(w) + 'px';
+    $('stage').style.height = Math.floor(h) + 'px';
     $('list').style.display = 'none';
     $('stage').style.display = 'block';
     $('title').textContent = item[1];
@@ -82,7 +83,19 @@
     window.EJS_gameUrl = 'arcade/rom/' + encodeURIComponent(item[7]);
     window.EJS_gameName = item[0];
     window.EJS_pathtodata = EJS_DATA;
-    window.EJS_startOnLoaded = true;
+    // Sin arranque automático a propósito: EmulatorJS sabe que hay pantalla táctil sólo si "Start Game"
+    // se toca con el dedo. Y aun así deja el control virtual apagado si por el nombre del navegador no
+    // cree que es un celular (un iPad moderno se presenta como Mac): arrancado con el dedo, se prende.
+    window.EJS_onGameStart = function () {
+      var emulator = window.EJS_emulator;
+      if (!emulator || !emulator.touch || !emulator.menuOptionChanged) return;
+      // Medio segundo después: al arrancar, handleResize de EmulatorJS deja programado un "display: none"
+      // a los 250 ms que lo volvería a esconder.
+      setTimeout(function () {
+        if (emulator.changeSettingOption) emulator.changeSettingOption('virtual-gamepad', 'enabled'); // el menú lo muestra prendido
+        emulator.menuOptionChanged('virtual-gamepad', 'enabled'); // y esto lo prende de verdad
+      }, 500);
+    };
     script = document.createElement('script');
     script.src = EJS_DATA + 'loader.js';
     document.body.appendChild(script);
