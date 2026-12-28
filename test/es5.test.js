@@ -8,9 +8,12 @@ const fs = require('fs');
 const path = require('path');
 const acorn = require('acorn');
 
-test('el JavaScript de public/index.html es ES5', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
-  assert.ok(scripts.length > 0);
-  for (const code of scripts) assert.doesNotThrow(() => acorn.parse(code, { ecmaVersion: 5 }));
-});
+// jugar.html también: en un dispositivo viejo tiene que correr para decir que no se puede jugar.
+for (const page of ['index.html', 'jugar.html']) {
+  test(`el JavaScript de public/${page} es ES5`, () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'public', page), 'utf8');
+    const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+    assert.ok(scripts.length > 0);
+    for (const code of scripts) assert.doesNotThrow(() => acorn.parse(code, { ecmaVersion: 5 }));
+  });
+}

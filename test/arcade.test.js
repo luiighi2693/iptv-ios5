@@ -157,16 +157,25 @@ test('lista del iPad: sólo lo que se puede jugar con la pantalla táctil, con s
     },
   });
   const expected = [
-    ['galaga', 'Galaga (Namco rev. B)', '1981', 'Namco', 1, 2, 1],
-    ['roto', 'Juego Roto & Cía', '1999', 'Nadie', 0, 8, 1],
-    ['sf2', 'Street Fighter II: The World Warrior (World 910522)', '1991', 'Capcom', 0, 8, 2],
+    ['galaga', 'Galaga (Namco rev. B)', '1981', 'Namco', 1, 2, 1, 'galaga.zip'],
+    ['roto', 'Juego Roto & Cía', '1999', 'Nadie', 0, 8, 1, 'roto.zip'],
+    ['sf2', 'Street Fighter II: The World Warrior (World 910522)', '1991', 'Capcom', 0, 8, 2, 'sf2.zip'],
   ];
   const list = await waitFor('la lista del iPad', async () => {
     const body = await getJson(`${base}/list`);
     return body.items.length === expected.length && body;
   });
-  // [id, título, año, fabricante, vertical (1/0), direcciones del joystick, botones (hasta 2)]
+  // [id, título, año, fabricante, vertical (1/0), direcciones del joystick, botones (hasta 2), archivo]
   assert.deepEqual(list.items, expected);
+
+  // El archivo, para el emulador del navegador: sólo de juegos listos, nunca una ruta armada.
+  let rom = await fetch(`${base}/rom/galaga.zip`);
+  assert.equal(rom.status, 200);
+  assert.equal(await rom.text(), 'ok');
+  for (const bad of ['pacman.zip', 'namco51.zip', 'noexiste.zip', '..%2Fjuegos%2Fgalaga.zip', 'LEEME.txt']) {
+    rom = await fetch(`${base}/rom/${bad}`);
+    assert.equal(rom.status, 404, bad);
+  }
 
   const admin = await waitFor('la lista de la administración', async () => {
     const body = await getJson(`${base}/admin/files`);
@@ -362,4 +371,36 @@ test('se apaga solo cuando nadie mira, pero no mientras alguien juega', async (t
   const third = lastPid();
   await arcade.stop();
   await waitFor('apagado con stop()', () => !alive(third), 5000);
+});
+
+test('NES: se suben con su nombre de siempre, no pasan por MAME, se validan por su firma y van primero en la lista', async (t) => {
+  const NES = Buffer.concat([Buffer.from('NES\x1a', 'latin1'), Buffer.alloc(12), Buffer.from('juego')]);
+  const { base } = await setup(t, { files: { 'galaga.zip': 'ok', 'Roto.nes': 'no soy un ROM de NES' } });
+  const name = 'Super Mario Bros. (World).nes';
+  let res = await put(`${base}/admin/upload?name=${encodeURIComponent(name)}`, NES);
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { file: name }, 'el nombre se respeta tal cual');
+
+  const list = await waitFor('NES y arcade en la lista', async () => {
+    const body = await getJson(`${base}/list`);
+    return body.items.length === 2 && body;
+  });
+  // [id, título, año, fabricante, vertical, direcciones, botones, archivo]: NES primero.
+  assert.deepEqual(list.items[0], ['Super Mario Bros. (World)', 'Super Mario Bros. (World)', '', 'NES', 0, 8, 2, name]);
+  assert.equal(list.items[1][0], 'galaga');
+
+  // Sin la firma "NES\x1A" no es un ROM de NES: no aparece y la administración dice por qué.
+  const roto = (await getJson(`${base}/admin/files`)).games.find((g) => g.file === 'Roto.nes');
+  assert.equal(roto.status, 'unknown');
+  assert.match(roto.problem, /NES/);
+
+  const rom = await fetch(`${base}/rom/${encodeURIComponent(name)}`);
+  assert.equal(rom.status, 200);
+  assert.deepEqual(Buffer.from(await rom.arrayBuffer()), NES);
+  assert.equal((await fetch(`${base}/rom/Roto.nes`)).status, 404);
+
+  for (const bad of ['../x.nes', '.oculto.nes', 'a/b.nes', 'x'.repeat(130) + '.nes']) {
+    res = await put(`${base}/admin/upload?name=${encodeURIComponent(bad)}`, NES);
+    assert.equal(res.status, 400, bad);
+  }
 });

@@ -46,6 +46,10 @@
   }
   #youtube { background: #6e1d1d; border-color: #9c2c2c; }
   #movies { background: #4a2a6b; border-color: #6e40a0; }
+  /* JUEGOS sólo donde hay WebAssembly (el emulador corre en el dispositivo): no en el iPad 1 */
+  #games { display: none; background: #1d5a5e; border-color: #2c8a90; }
+  #navs.four { width: 92%; }
+  #navs.four .nav { width: 24%; margin: 0 0.5%; font-size: 21px; }
   #native { display: inline-block; margin-top: 40px; padding: 12px 20px; font-size: 18px; color: #6af; text-decoration: none; }
 
   .bar { height: 56px; line-height: 56px; padding: 0 12px; background: #1a1a1a; overflow: hidden; white-space: nowrap; }
@@ -171,7 +175,7 @@
   <a id="play" class="btn off" href="#"><span class="tri"></span><span id="label">Esperando señal</span></a>
   <div id="channel"></div>
   <div id="status">Conectando con el servidor…</div>
-  <div id="navs"><a id="channels" class="nav" href="#">CANALES</a><a id="youtube" class="nav" href="#">YOUTUBE</a><a id="movies" class="nav" href="#">PELÍCULAS</a></div>
+  <div id="navs"><a id="channels" class="nav" href="#">CANALES</a><a id="youtube" class="nav" href="#">YOUTUBE</a><a id="movies" class="nav" href="#">PELÍCULAS</a><a id="games" class="nav" href="jugar.html">JUEGOS</a></div>
   <a id="native" href="#">Abrir en el reproductor nativo de iOS</a>
 </div>
 
@@ -1309,6 +1313,11 @@
   $('youtube').onclick = openYouTube;
   $('ytBack').onclick = closeYouTube;
   $('movies').onclick = openMovies;
+  // Los juegos necesitan WebAssembly (el emulador corre en el dispositivo); el iPad 1 no lo tiene.
+  if (typeof WebAssembly === 'object') {
+    $('games').style.display = 'inline-block';
+    $('navs').className = 'four';
+  }
   $('mvBack').onclick = closeMovies;
   $('menuBack').onclick = closeMenu;
   $('back').onclick = closePlayer;

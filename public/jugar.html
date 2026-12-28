@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Juegos</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; background: #111; color: #eee; font-family: Helvetica, Arial, sans-serif; }
+  .bar { height: 56px; line-height: 56px; padding: 0 12px; background: #1a1a1a; overflow: hidden; white-space: nowrap; }
+  .back {
+    display: inline-block; padding: 0 22px; line-height: 40px; vertical-align: middle;
+    font-size: 22px; color: #fff; text-decoration: none; background: #444; border-radius: 10px;
+  }
+  .title { display: inline-block; margin-left: 18px; vertical-align: middle; font-size: 20px; color: #aaa; }
+  .note { padding: 40px 24px; font-size: 22px; color: #aaa; text-align: center; }
+  #old { display: none; }
+  #list a { display: block; padding: 16px 24px; color: #eee; text-decoration: none; border-bottom: 1px solid #262626; }
+  #list .t { display: block; font-size: 24px; }
+  #list .m { display: block; margin-top: 6px; font-size: 17px; color: #888; }
+  #stage { display: none; }
+  #game { margin: 0 auto; }
+</style>
+</head>
+<body>
+<div class="bar"><a id="back" class="back" href="./">&lsaquo; Inicio</a><span id="title" class="title">Juegos</span></div>
+<div id="old" class="note">Este dispositivo es demasiado viejo para los juegos: el emulador corre en el propio dispositivo y necesita un navegador con WebAssembly (en iPad, iOS 11 o más nuevo).</div>
+<div id="list"></div>
+<div id="stage"><div id="game"></div></div>
+<script>
+// ES5 a propósito: en un dispositivo viejo (iPad 1) esto tiene que correr igual, para decir que no se
+// puede. El emulador (EmulatorJS, WebAssembly) corre en el dispositivo: jugar no depende de la red.
+(function () {
+  var EJS_DATA = 'https://cdn.emulatorjs.org/4.2.3/data/'; // versión fija: no cambia sola
+  var BAR_HEIGHT = 56;
+  var items = [];
+
+  function $(id) { return document.getElementById(id); }
+  function escapeHtml(text) {
+    return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function note(text) { $('list').innerHTML = '<div class="note">' + escapeHtml(text) + '</div>'; }
+
+  if (typeof WebAssembly !== 'object') {
+    $('old').style.display = 'block';
+    return;
+  }
+
+  // [id, título, año, fabricante, vertical, direcciones, botones, archivo]
+  function render() {
+    var html = '';
+    var i, info;
+    if (!items.length) return note('Todavía no hay juegos. Se suben desde la administración (juegos.html).');
+    for (i = 0; i < items.length; i++) {
+      info = [items[i][2], items[i][3]].filter(Boolean).join(' · '); // los de NES no traen año
+      html += '<a href="#" data-key="' + i + '"><span class="t">' + escapeHtml(items[i][1]) + '</span><span class="m">' + escapeHtml(info) + '</span></a>';
+    }
+    $('list').innerHTML = html;
+  }
+
+  // El juego, lo más grande que entre con la proporción de su monitor (3:4 vertical, 4:3 horizontal).
+  function play(item) {
+    var width = window.innerWidth;
+    var height = window.innerHeight - BAR_HEIGHT;
+    var w, h, script;
+    if (item[4] === 1) {
+      h = Math.min(height, width * 4 / 3);
+      w = h * 3 / 4;
+    } else {
+      w = Math.min(width, height * 4 / 3);
+      h = w * 3 / 4;
+    }
+    $('game').style.width = Math.floor(w) + 'px';
+    $('game').style.height = Math.floor(h) + 'px';
+    $('list').style.display = 'none';
+    $('stage').style.display = 'block';
+    $('title').textContent = item[1];
+    // Volver recarga la página: EmulatorJS no tiene una forma limpia de apagarse.
+    $('back').innerHTML = '&lsaquo; Juegos';
+    $('back').href = 'jugar.html';
+    window.EJS_player = '#game';
+    window.EJS_core = /\.nes$/i.test(item[7]) ? 'nes' : 'arcade';
+    window.EJS_gameUrl = 'arcade/rom/' + encodeURIComponent(item[7]);
+    window.EJS_gameName = item[0];
+    window.EJS_pathtodata = EJS_DATA;
+    window.EJS_startOnLoaded = true;
+    script = document.createElement('script');
+    script.src = EJS_DATA + 'loader.js';
+    document.body.appendChild(script);
+  }
+
+  $('list').onclick = function (event) {
+    var el = event.target;
+    while (el && el !== this && !el.getAttribute('data-key')) el = el.parentNode;
+    if (el && el !== this) play(items[parseInt(el.getAttribute('data-key'), 10)]);
+    return false;
+  };
+
+  note('Cargando juegos…');
+  var xhr = new XMLHttpRequest();
+  xhr.open('GET', 'arcade/list', true);
+  xhr.onreadystatechange = function () {
+    var data = null;
+    if (xhr.readyState !== 4) return;
+    if (xhr.status === 200) {
+      try { data = JSON.parse(xhr.responseText); } catch (e) { data = null; }
+    }
+    if (!data) return note(xhr.status === 404 ? 'Los juegos están apagados en el servidor (ARCADE=1 para prenderlos).' : 'No pude cargar los juegos. Volvé a intentar.');
+    items = data.items;
+    render();
+  };
+  xhr.send();
+})();
+</script>
+</body>
+</html>
