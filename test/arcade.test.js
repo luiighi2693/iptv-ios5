@@ -375,7 +375,9 @@ test('se apaga solo cuando nadie mira, pero no mientras alguien juega', async (t
 
 test('NES: se suben con su nombre de siempre, no pasan por MAME, se validan por su firma y van primero en la lista', async (t) => {
   const NES = Buffer.concat([Buffer.from('NES\x1a', 'latin1'), Buffer.alloc(12), Buffer.from('juego')]);
-  const { base } = await setup(t, { files: { 'galaga.zip': 'ok', 'Roto.nes': 'no soy un ROM de NES' } });
+  // Byte 7, bit 0 del encabezado iNES: la versión VS System (de fichín, con monedas y otra paleta).
+  const VS = Buffer.concat([Buffer.from('NES\x1a\x02\x02\x30\x61', 'latin1'), Buffer.alloc(8), Buffer.from('vs')]);
+  const { base } = await setup(t, { files: { 'galaga.zip': 'ok', 'Roto.nes': 'no soy un ROM de NES', 'Battle City (VS).nes': VS } });
   const name = 'Super Mario Bros. (World).nes';
   let res = await put(`${base}/admin/upload?name=${encodeURIComponent(name)}`, NES);
   assert.equal(res.status, 200);
@@ -393,6 +395,12 @@ test('NES: se suben con su nombre de siempre, no pasan por MAME, se validan por 
   const roto = (await getJson(`${base}/admin/files`)).games.find((g) => g.file === 'Roto.nes');
   assert.equal(roto.status, 'unknown');
   assert.match(roto.problem, /NES/);
+
+  // La versión VS System no se juega con el control táctil (pide monedas): aparece en la
+  // administración con el motivo, no en la lista.
+  const vs = (await getJson(`${base}/admin/files`)).games.find((g) => g.file === 'Battle City (VS).nes');
+  assert.equal(vs.status, 'unsupported');
+  assert.match(vs.problem, /VS System/);
 
   const rom = await fetch(`${base}/rom/${encodeURIComponent(name)}`);
   assert.equal(rom.status, 200);
